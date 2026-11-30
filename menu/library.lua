@@ -66,7 +66,7 @@
 -- 
 
 	local library = {
-		directory = "starkill.cc PL",
+		directory = "arsenic.cc PL",
 		folders = {
 			"/fonts",
 			"/configs",
@@ -1631,7 +1631,7 @@ local function get_config_name_from_path(file)
 			--  
 
 				local main_window = library:panel({
-					name = "starkill.cc | " .. os.date("%b %d %Y"), 
+					name = "arsenic.cc | " .. os.date("%b %d %Y"), 
 					size = dim2(0, 604, 0, 628),
 					position = dim2(0, (camera.ViewportSize.X / 2) - 302 - 96, 0, (camera.ViewportSize.Y / 2) - 421 - 12),
 					image = "rbxassetid://98823308062942",
@@ -1740,7 +1740,7 @@ local function get_config_name_from_path(file)
 				library.style_panel = style
 
 local watermark = library:watermark({
-    default = "starkill.cc v1.5.3.2"
+    default = "arsenic.cc v2"
 })  
 
 task.spawn(function()
@@ -1759,8 +1759,8 @@ task.spawn(function()
         end
         
         -- round 35: the version tag rides the "version" option - untick it
-        -- in Watermark Options and the v1.5.3.2 part is hidden
-        local text = "starkill.cc"
+        -- in Watermark Options and the v2 part is hidden
+        local text = "arsenic.cc"
         local wmOpts = flags["wm_options"] or {}
         if type(wmOpts) ~= "table" then wmOpts = {wmOpts} end
         
@@ -1772,7 +1772,7 @@ task.spawn(function()
         end
         
         if has("version") then
-            text = text .. " v1.5.3.2"
+            text = text .. " v2"
         end
         if has("fps") then
             text = text .. " | " .. fps .. " fps"
@@ -1859,7 +1859,7 @@ end)
 				section:toggle({name = "Watermark", flag = "watermark", default = true, callback = function(bool)
 					watermark.set_visible(bool)
 				end})
-				-- round 35: the "version" option - untick it and the v1.5.3.2 tag is hidden
+				-- round 35: the "version" option - untick it and the v2 tag is hidden
 				section:dropdown({name = "Watermark Options", flag = "wm_options", items = {"version", "fps", "ping", "executor", "username", "userid"}, default = {"version", "fps", "ping", "executor", "username", "userid"}, multi = true, callback = function(selected) end})
 				-- round 13: the NORMAL notification settings (everything that
 				-- is not a hit / kill notify - arrest notify, config save /
@@ -1897,7 +1897,7 @@ end)
 				section:slider({name = "Max Players", flag = "max_players", min = 0, max = 40, default = 15, interval = 1})
 				-- round 29: the "Spotify Player" button is REMOVED from the
 				-- style window ("remove the spotify miniplayer button in
-				-- styles window") - starkill ships its own spotify engine +
+				-- styles window") - arsenic ships its own spotify engine +
 				-- dynamic-island button; the library's own player is
 				-- unreachable now
 			-- 
@@ -3508,7 +3508,7 @@ end)
 			local get_settings = props.get_settings or library.esp_preview_get_settings
 
 			-- round 31: the round-30 marker is gone with the library-driven
-			-- preview experiment - starkill no longer checks for it
+			-- preview experiment - arsenic no longer checks for it
 
 			local character = nil
 			local function build_character()
@@ -3647,7 +3647,7 @@ end)
 
 				library:connection(run.RenderStepped, function()
 					-- round 31: the task.wait() is BACK (the esp preview revert,
-					-- starkill round 31 fix 4) - the loop runs at the stock
+					-- arsenic round 31 fix 4) - the loop runs at the stock
 					-- pacing it always had before the round-30 experiment
 					task.wait()
 					cfg.rotation = (cfg.rotation or 0) + 0.5
@@ -3664,7 +3664,7 @@ end)
 						-- every avatar (round 14's framing pulled back a full
 						-- stud more than it needed to)
 						-- round 31: the body-low framing is GONE (the esp preview
-						-- revert, starkill round 31 fix 4). this is the ORIGINAL
+						-- revert, arsenic round 31 fix 4). this is the ORIGINAL
 						-- framing the preview shipped with: the body centered,
 						-- mid-viewport, headroom above the head
 						items.camera.CFrame = cfr(Vector3.new(0, 1.1, 1.3), Vector3.new(0, 0.25, -6))
@@ -3749,7 +3749,7 @@ end)
 						-- full-parent default - corner mode drew nothing). this is the
 						-- real esp renderer's math: 8 dual-frame segments, corner
 						-- length = 30% of the box width, 1px lines + the 1px black
-						-- outline ring. starkill's round-32 pack drives the same
+						-- outline ring. arsenic's round-32 pack drives the same
 						-- frames with identical values - the two never fight.
 						local cornerOn = flag_bool("esp_box") and flags["esp_box_mode"] == "Corner Boxes"
 						for _, name in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
@@ -4229,7 +4229,7 @@ end)
 					-- round 30: the Resize Outline toggle honored (moved here from
 
 					
-					-- the deleted starkill-side change_health): ON = the outline
+					-- the deleted arsenic-side change_health): ON = the outline
 
 					
 					-- shrinks with the fill, OFF = the outline spans the full box
@@ -4359,7 +4359,7 @@ end)
 				if flag_bool("esp_team_flag") then
 					-- round 7/11: "(GU)" / "(IN)" / "(CR)" DIRECTLY after the
 					-- name (same position as the esp renderer), real team code
-					-- + real team color (same as starkill's GetPlayerTeamFlag)
+					-- + real team color (same as arsenic's GetPlayerTeamFlag)
 					local teamCode = "?"
 					local teamCol = rgb(255, 200, 100)
 					local myTeam = lp.Team
