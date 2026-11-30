@@ -8149,9 +8149,20 @@ end)
 		-- block again (the section's UIListLayout re-flows on its
 		-- own). the blocks are created right after the dropdown row,
 		-- so creation order keeps them under it
+		-- round 42: THE SUBCOLOR DROPDOWN, REWRITTEN ("for the world esp
+		-- the labels with the colorpickers dont show up, they should show
+		-- up below the world esp dropdown and be like keycard, m9 and c4
+		-- labels with the 3 colorpicker attached to them") - the r41
+		-- AutomaticSize block construction never rendered; the rows are
+		-- built EXACTLY like the theme section's label:colorpicker rows
+		-- now (the pattern that has worked since day one): one
+		-- fixed-height row frame directly under the dropdown, ONE label
+		-- row per item with ALL of its colorpickers riding that row's
+		-- right side. selecting the item shows its row, deselecting
+		-- hides it. the options table / the sub spec shape are unchanged
 		function library:subcolor_dropdown(options)
 			local userCallback = options.callback
-			local blocks = {}
+			local rows = {}
 			local ddInst = nil
 			local ddOptions = {}
 			for k, v in pairs(options) do
@@ -8166,8 +8177,8 @@ end)
 				elseif type(val) == "string" then
 					sel[val] = true
 				end
-				for itemName, block in pairs(blocks) do
-					block.Visible = (sel[itemName] == true)
+				for itemName, row in pairs(rows) do
+					row.Visible = (sel[itemName] == true)
 				end
 			end
 			ddOptions.callback = function(value)
@@ -8175,30 +8186,23 @@ end)
 				refreshSubs()
 			end
 			ddInst = library.dropdown(self, ddOptions)
-			-- the sub blocks build AFTER the dropdown row, so the
-			-- layout stacks each one directly under it
+			-- the rows build AFTER the dropdown row, so the section's
+			-- UIListLayout stacks each one directly under it
 			for _, itemName in ipairs(options.items or {}) do
 				local specs = (options.sub or {})[itemName]
 				if specs then
-					local block = library:create("Frame", {
+					local holder = library:create("Frame", {
 						Parent = self.holder,
-						Name = "subcolor_block",
+						Name = "subcolor_row",
 						BackgroundTransparency = 1,
 						BorderSizePixel = 0,
 						BorderColor3 = rgb(0, 0, 0),
-						Size = dim2(1, -8, 0, 0),
-						AutomaticSize = Enum.AutomaticSize.Y,
+						Size = dim2(1, -8, 0, 16),
 						BackgroundColor3 = rgb(255, 255, 255)
 					})
-					library:create("UIListLayout", {
-						Parent = block,
-						Padding = dim(0, 2),
-						SortOrder = Enum.SortOrder.LayoutOrder
-					})
-					local wrap = setmetatable({ holder = block }, library)
-					wrap:label({ name = tostring(itemName) .. " colors" })
+					local wrap = setmetatable({ holder = holder }, library)
+					local l = wrap:label({ name = tostring(itemName) })
 					for _, spec in ipairs(specs) do
-						local l = wrap:label({ name = spec.name or "Color" })
 						l:colorpicker({
 							name = spec.name or "Color",
 							flag = spec.flag,
@@ -8207,16 +8211,18 @@ end)
 							callback = spec.callback,
 						})
 					end
-					block.Visible = false
-					blocks[itemName] = block
+					holder.Visible = false
+					rows[itemName] = holder
 				end
 			end
 			-- the initial default selection happened inside
-			-- library.dropdown (before any block existed), so set the
+			-- library.dropdown (before any row existed), so set the
 			-- visibility once now
 			refreshSubs()
 			return ddInst
 		end
+
+
 
 		function library:playerlist(options) 
 			local cfg = {
