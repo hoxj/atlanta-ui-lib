@@ -107,12 +107,12 @@
 		preset = {
 			["outline"] = hex("#000000"), -- 
 			["inline"] = hex("#202020"), --
-			["accent"] = hex("#ffffff"), -- round 35: white accent default
+			["accent"] = hex("#ffffff"), -- round 35: was #b4b4ff
 			["high_contrast"] = hex("#121212"),
 			["low_contrast"] = hex("#121212"),
 			["text"] = hex("#B4B4B4"),
 			["text_outline"] = rgb(0, 0, 0),
-			["glow"] = hex("#ffffff"), -- round 35: white glow default
+			["glow"] = hex("#ffffff"), -- round 35: was #b4b4ff
 		},
 
 		utility = {
@@ -1758,15 +1758,15 @@ task.spawn(function()
             executorName = string.lower(string.split(ex, " ")[1])
         end
         
-        -- round 35: the version tag rides the 'version' watermark option -
-        -- untick it and only "starkill.cc" shows (the tag is hidden)
+        -- round 35: the version tag rides the "version" option - untick it
+        -- in Watermark Options and the v1.5.3.2 part is hidden
         local text = "starkill.cc"
         local wmOpts = flags["wm_options"] or {}
         if type(wmOpts) ~= "table" then wmOpts = {wmOpts} end
         
         local function has(opt)
             for _, v in ipairs(wmOpts) do
-                if v == opt then return true end
+                if string.lower(tostring(v)) == opt then return true end
             end
             return false
         end
@@ -1859,7 +1859,7 @@ end)
 				section:toggle({name = "Watermark", flag = "watermark", default = true, callback = function(bool)
 					watermark.set_visible(bool)
 				end})
-				-- round 35: the 'version' option - untick it and the v1.5.3.2 tag is hidden
+				-- round 35: the "version" option - untick it and the v1.5.3.2 tag is hidden
 				section:dropdown({name = "Watermark Options", flag = "wm_options", items = {"version", "fps", "ping", "executor", "username", "userid"}, default = {"version", "fps", "ping", "executor", "username", "userid"}, multi = true, callback = function(selected) end})
 				-- round 13: the NORMAL notification settings (everything that
 				-- is not a hit / kill notify - arrest notify, config save /
@@ -7141,8 +7141,7 @@ end)
 						TopImage = "rbxassetid://103468666327206",
 						BottomImage = "rbxassetid://103468666327206",
 						Position = dim2(0, 1, 0, 1),
-						-- round 34: same 1px inset (was 1,-2,1,+1 - one more
-						-- overhang past the bottom)
+						-- round 34: same 1px inset (was 1,-2,1,+1)
 						Size = dim2(1, -2, 1, -2),
 						ZIndex = 2,
 						BorderSizePixel = 0,
@@ -7274,19 +7273,19 @@ end)
 								local content = 0
 								if lay and lay.AbsoluteContentSize.Y > 4 then
 									content = lay.AbsoluteContentSize.Y
-								else
-									local n = #cfg.option_instances
-									local oh = (inst1 and inst1.AbsoluteSize.Y) or 0
-									if oh < 8 then oh = 17 end
-									content = n * oh + math.max(0, n - 1) * 5
-								end
-								-- round 34: content + 10 (the option list + the 2+2
-								-- contrast padding + the 1+1 inline inset + the 1+1
-								-- background inset + the 1px outline edge). the old
-								-- +4 was short for the chrome stack, so the chain
-								-- overhung the holder and hid the bottom outline.
-								h = content + 10
-							end
+						else
+							local n = #cfg.option_instances
+							local oh = (inst1 and inst1.AbsoluteSize.Y) or 0
+							if oh < 8 then oh = 17 end
+							content = n * oh + math.max(0, n - 1) * 5
+						end
+						-- round 34: content + 10 (the option list + the 2+2
+						-- contrast padding + the 1+1 inline inset + the 1+1
+						-- background inset + the 1px outline edge). the old
+						-- +4 was short for the chrome stack, so the chain
+						-- overhung the holder and hid the bottom outline.
+						h = content + 10
+					end
 						end
 						dropdown_holder.Size = dim2(0, math.max(dropdown.AbsoluteSize.X, 60), 0, h)
 						dropdown_holder.Position = dim2(0, dropdown.AbsolutePosition.X + 1, 0, dropdown.AbsolutePosition.Y + 22)
@@ -8137,6 +8136,87 @@ end)
 						
 			return setmetatable(cfg, library)   
 		end 
+
+		-- round 41: THE SUBCOLOR DROPDOWN ("create a new library
+		-- function where if a option is selected in a dropdown or
+		-- multidropdown, then under the dropdown it spawns labels
+		-- saying like keycard colors, and etc etc with the keycard
+		-- colorpickers") - a dropdown (single OR multi) with SUB
+		-- BLOCKS: every option that carries a sub spec spawns a
+		-- block directly UNDER the dropdown the moment that option
+		-- is selected - a title label ("Key card colors") plus one
+		-- row per colorpicker spec. deselecting the option hides the
+		-- block again (the section's UIListLayout re-flows on its
+		-- own). the blocks are created right after the dropdown row,
+		-- so creation order keeps them under it
+		function library:subcolor_dropdown(options)
+			local userCallback = options.callback
+			local blocks = {}
+			local ddInst = nil
+			local ddOptions = {}
+			for k, v in pairs(options) do
+				if k ~= "sub" and k ~= "callback" then ddOptions[k] = v end
+			end
+			local function refreshSubs()
+				if not ddInst then return end
+				local val = flags[ddInst.flag]
+				local sel = {}
+				if type(val) == "table" then
+					for _, s in ipairs(val) do sel[s] = true end
+				elseif type(val) == "string" then
+					sel[val] = true
+				end
+				for itemName, block in pairs(blocks) do
+					block.Visible = (sel[itemName] == true)
+				end
+			end
+			ddOptions.callback = function(value)
+				if userCallback then userCallback(value) end
+				refreshSubs()
+			end
+			ddInst = library.dropdown(self, ddOptions)
+			-- the sub blocks build AFTER the dropdown row, so the
+			-- layout stacks each one directly under it
+			for _, itemName in ipairs(options.items or {}) do
+				local specs = (options.sub or {})[itemName]
+				if specs then
+					local block = library:create("Frame", {
+						Parent = self.holder,
+						Name = "subcolor_block",
+						BackgroundTransparency = 1,
+						BorderSizePixel = 0,
+						BorderColor3 = rgb(0, 0, 0),
+						Size = dim2(1, -8, 0, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						BackgroundColor3 = rgb(255, 255, 255)
+					})
+					library:create("UIListLayout", {
+						Parent = block,
+						Padding = dim(0, 2),
+						SortOrder = Enum.SortOrder.LayoutOrder
+					})
+					local wrap = setmetatable({ holder = block }, library)
+					wrap:label({ name = tostring(itemName) .. " colors" })
+					for _, spec in ipairs(specs) do
+						local l = wrap:label({ name = spec.name or "Color" })
+						l:colorpicker({
+							name = spec.name or "Color",
+							flag = spec.flag,
+							color = spec.color,
+							alpha = spec.alpha,
+							callback = spec.callback,
+						})
+					end
+					block.Visible = false
+					blocks[itemName] = block
+				end
+			end
+			-- the initial default selection happened inside
+			-- library.dropdown (before any block existed), so set the
+			-- visibility once now
+			refreshSubs()
+			return ddInst
+		end
 
 		function library:playerlist(options) 
 			local cfg = {
