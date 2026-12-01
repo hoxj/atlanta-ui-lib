@@ -3751,7 +3751,7 @@ end)
 						-- length = 30% of the box width, 1px lines + the 1px black
 						-- outline ring. arsenic's round-32 pack drives the same
 						-- frames with identical values - the two never fight.
-						local cornerOn = flag_bool("esp_box") and flags["esp_box_mode"] == "Corner Boxes"
+						local cornerOn = flag_bool("esp_box") and string.lower(tostring(flags["esp_box_mode"] or "")) == "corner boxes"
 						for _, name in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
 							local seg = cfg.objects[name]
 							if seg and seg.Main and seg.Outline then
@@ -4382,7 +4382,7 @@ end)
 				end
 
 				if flag_bool("esp_box") then
-					if flags["esp_box_mode"] == "Corner Boxes" then
+					if string.lower(tostring(flags["esp_box_mode"] or "")) == "corner boxes" then
 						safe_set_parent(objects["box_handler"], library.cache)
 						safe_set_parent(objects["box_outline"], library.cache)
 						for _, name in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
@@ -8178,7 +8178,7 @@ end)
 					sel[val] = true
 				end
 				for itemName, row in pairs(rows) do
-					row.Visible = (sel[itemName] == true)
+					row.Visible = (sel[string.lower(tostring(itemName))] == true or sel[itemName] == true)
 				end
 			end
 			ddOptions.callback = function(value)
