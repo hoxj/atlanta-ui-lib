@@ -3919,12 +3919,18 @@ end)
 								local img = cfg.objects["pvsl_" .. name]
 								if not img or not img.Parent or img.Parent ~= cfg.objects["holder"] then
 									if img then pcall(function() img:Destroy() end) end
+									-- r52: the reference esp's own glow asset (the same image the live
+									-- glow slices wear now) - a BORDER-ONLY halo whose center is fully
+									-- transparent, so the 9-slice's center over a preview element
+									-- contributes nothing (the old image's center alpha is what tinted
+									-- the elements through the layering)
 									img = library:create("ImageLabel", {
 										Name = "",
 										BackgroundTransparency = 1,
-										Image = "rbxassetid://18245826428",
+										Image = "rbxassetid://110204605000367",
 										ScaleType = Enum.ScaleType.Slice,
 										SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
+										ResampleMode = Enum.ResamplerMode.Pixelated,
 										ZIndex = 0,
 										Visible = false
 									})
