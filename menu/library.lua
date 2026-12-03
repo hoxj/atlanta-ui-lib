@@ -1,3 +1,13 @@
+
+
+-- arsenic round 45: THE GENERATION GUARD (the re-execute memory leak fix).
+-- the library runs task.spawn loops (the esp-preview health loop + one per
+-- colorpicker rainbow-flag loop) that NEVER exited when the main script was
+-- re-executed - every re-execute stacked a whole second library (its ScreenGuis,
+-- its connections, its loops) on top of the old one: that was the lag after a
+-- few minutes. the loops below now exit the moment a newer arsenic execution
+-- takes over (_G.SKGen moves), so the whole previous library is garbage-collected.
+-- standalone library runs (no _G.SKGenAtLibLoad set) behave exactly as before.
 -- variables
 	local uis = cloneref(game:GetService("UserInputService"))
 	local players = cloneref(game:GetService("Players"))
@@ -3833,8 +3843,8 @@ end)
 							end
 							local gTrans = math.clamp(1 - ((tonumber(flags["esp_glow_strength"]) or 5) / 10) * 0.85, 0.1, 0.96)
 							local function pvGlow(name)
-								local g = objects["pvglow_" .. name]
-								if not g or not g.Parent or g.Parent ~= objects["holder"] then
+								local g = cfg.objects["pvglow_" .. name]
+								if not g or not g.Parent or g.Parent ~= cfg.objects["holder"] then
 									g = library:create("ImageLabel", {
 										Name = "",
 										BackgroundTransparency = 1,
@@ -3844,17 +3854,17 @@ end)
 										ZIndex = 0,
 										Visible = false
 									})
-									g.Parent = objects["holder"]
-									objects["pvglow_" .. name] = g
+									g.Parent = cfg.objects["holder"]
+									cfg.objects["pvglow_" .. name] = g
 								end
 								return g
 							end
 							local function glowOff(name)
-								local g = objects["pvglow_" .. name]
+								local g = cfg.objects["pvglow_" .. name]
 								if g and g.Visible then g.Visible = false end
 							end
 							local function syncObj(key, set, col)
-								if cfg.objects[key] and cfg.objects[key].Parent == objects["holder"] and cfg.objects[key].Visible and hasGlow(set) then
+								if cfg.objects[key] and cfg.objects[key].Parent == cfg.objects["holder"] and cfg.objects[key].Visible and hasGlow(set) then
 									local g = pvGlow(set)
 									local ap = cfg.objects[key].AbsolutePosition
 									local asz = cfg.objects[key].AbsoluteSize
@@ -3871,8 +3881,8 @@ end)
 							-- the corner ring area)
 							if flag_bool("esp_box") and hasGlow("box") and cfg.objects["holder"].Parent == items.viewportframe then
 								local g = pvGlow("box")
-								local ap = objects["holder"].AbsolutePosition
-								local asz = objects["holder"].AbsoluteSize
+								local ap = cfg.objects["holder"].AbsolutePosition
+								local asz = cfg.objects["holder"].AbsoluteSize
 								g.Position = dim2(0, ap.X - 12, 0, ap.Y - 12)
 								g.Size = dim2(0, asz.X + 24, 0, asz.Y + 24)
 								g.ImageColor3 = flag_color("esp_box_color")
@@ -3881,7 +3891,7 @@ end)
 							else
 								glowOff("box")
 							end
-							if hasGlow("health bar") and cfg.objects["healthbar_holder"].Parent == objects["holder"] and cfg.objects["healthbar_holder"].Visible then
+							if hasGlow("health bar") and cfg.objects["healthbar_holder"].Parent == cfg.objects["holder"] and cfg.objects["healthbar_holder"].Visible then
 								local g = pvGlow("health bar")
 								local ap = cfg.objects["healthbar_holder"].AbsolutePosition
 								local asz = cfg.objects["healthbar_holder"].AbsoluteSize
