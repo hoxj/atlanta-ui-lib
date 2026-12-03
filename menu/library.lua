@@ -1,13 +1,3 @@
-
-
--- arsenic round 45: THE GENERATION GUARD (the re-execute memory leak fix).
--- the library runs task.spawn loops (the esp-preview health loop + one per
--- colorpicker rainbow-flag loop) that NEVER exited when the main script was
--- re-executed - every re-execute stacked a whole second library (its ScreenGuis,
--- its connections, its loops) on top of the old one: that was the lag after a
--- few minutes. the loops below now exit the moment a newer arsenic execution
--- takes over (_G.SKGen moves), so the whole previous library is garbage-collected.
--- standalone library runs (no _G.SKGenAtLibLoad set) behave exactly as before.
 -- variables
 	local uis = cloneref(game:GetService("UserInputService"))
 	local players = cloneref(game:GetService("Players"))
@@ -3772,7 +3762,9 @@ end)
 							local cw = cfg.objects["holder"].Size.X.Offset
 							local chh = cfg.objects["holder"].Size.Y.Offset
 							if cw >= 10 and chh >= 10 then
-								local t = 1
+								-- r47: the live Box Thickness setting (1-2)
+								local _pvst = get_settings and get_settings()
+								local t = math.clamp(tonumber(_pvst and _pvst.BoxThickness) or 1, 1, 2)
 								local cornerLen = math.floor(cw * 0.3)
 								local cCol = flag_color("esp_box_color")
 								local function cHoriz(seg, x, y, len)
@@ -3825,6 +3817,96 @@ end)
 								if st.ChamsSettings.MeshChamsColor then st.ChamsSettings.MeshChamsColor = teamCol end
 								if st.ChamsSettings.GlowColor then st.ChamsSettings.GlowColor = teamCol end
 							end
+						end
+
+						-- r47: THE PREVIEW GLOW - the exact atlanta window-glow (the
+						-- 9-slice glow image + slice center the menu windows wear) parked
+						-- behind the preview elements, gated by the SAME ESP_GLOW_ELEMENTS
+						-- multi-select + the esp_glow_strength slider the esp tab owns.
+						-- the healthbar glow mirrors the preview bar's own gradient
+						do
+							local glowElems = flags["ESP_GLOW_ELEMENTS"] or {}
+							if type(glowElems) == "string" then glowElems = {glowElems} end
+							local function hasGlow(elem)
+								for _, v in ipairs(glowElems) do if string.lower(tostring(v)) == elem then return true end end
+								return false
+							end
+							local gTrans = math.clamp(1 - ((tonumber(flags["esp_glow_strength"]) or 5) / 10) * 0.85, 0.1, 0.96)
+							local function pvGlow(name)
+								local g = objects["pvglow_" .. name]
+								if not g or not g.Parent or g.Parent ~= objects["holder"] then
+									g = library:create("ImageLabel", {
+										Name = "",
+										BackgroundTransparency = 1,
+										Image = "rbxassetid://18245826428",
+										ScaleType = Enum.ScaleType.Slice,
+										SliceCenter = rect(vec2(21, 21), vec2(79, 79)),
+										ZIndex = 0,
+										Visible = false
+									})
+									g.Parent = objects["holder"]
+									objects["pvglow_" .. name] = g
+								end
+								return g
+							end
+							local function glowOff(name)
+								local g = objects["pvglow_" .. name]
+								if g and g.Visible then g.Visible = false end
+							end
+							local function syncObj(key, set, col)
+								if cfg.objects[key] and cfg.objects[key].Parent == objects["holder"] and cfg.objects[key].Visible and hasGlow(set) then
+									local g = pvGlow(set)
+									local ap = cfg.objects[key].AbsolutePosition
+									local asz = cfg.objects[key].AbsoluteSize
+									g.Position = dim2(0, ap.X - 12, 0, ap.Y - 10)
+									g.Size = dim2(0, asz.X + 24, 0, asz.Y + 20)
+									g.ImageColor3 = col or rgb(255, 255, 255)
+									g.ImageTransparency = gTrans
+									g.Visible = true
+								else
+									glowOff(set)
+								end
+							end
+							-- the box glow rides the HOLDER bounds (covers the box-mode box AND
+							-- the corner ring area)
+							if flag_bool("esp_box") and hasGlow("box") and cfg.objects["holder"].Parent == items.viewportframe then
+								local g = pvGlow("box")
+								local ap = objects["holder"].AbsolutePosition
+								local asz = objects["holder"].AbsoluteSize
+								g.Position = dim2(0, ap.X - 12, 0, ap.Y - 12)
+								g.Size = dim2(0, asz.X + 24, 0, asz.Y + 24)
+								g.ImageColor3 = flag_color("esp_box_color")
+								g.ImageTransparency = gTrans
+								g.Visible = true
+							else
+								glowOff("box")
+							end
+							if hasGlow("health bar") and cfg.objects["healthbar_holder"].Parent == objects["holder"] and cfg.objects["healthbar_holder"].Visible then
+								local g = pvGlow("health bar")
+								local ap = cfg.objects["healthbar_holder"].AbsolutePosition
+								local asz = cfg.objects["healthbar_holder"].AbsoluteSize
+								g.Position = dim2(0, ap.X - 12, 0, ap.Y - 12)
+								g.Size = dim2(0, asz.X + 24, 0, asz.Y + 24)
+								g.ImageColor3 = rgb(255, 255, 255)
+								g.ImageTransparency = gTrans
+								g.Visible = true
+								local gg = g:FindFirstChild("SKGlowGrad")
+								if not gg then
+									gg = library:create("UIGradient", { Parent = g, Rotation = 90, Name = "SKGlowGrad" })
+								end
+								if cfg.objects["healthbar_gradient"] then
+									gg.Color = cfg.objects["healthbar_gradient"].Color
+								end
+							else
+								glowOff("health bar")
+							end
+							syncObj("ammobar_holder", "ammo bar", flag_color("esp_ammo_bar_color"))
+							syncObj("name", "name", flag_color("esp_name_color"))
+							syncObj("distance", "distance", flag_color("esp_distance_color"))
+							syncObj("weapon", "tool", flag_color("esp_weapon_color"))
+							syncObj("ammo_text", "ammo text", flag_color("esp_ammo_text_color"))
+							syncObj("health_text", "health text", flag_color("esp_healthtext_color"))
+							syncObj("flag", "flags", flag_color("esp_flag_innocent"))
 						end
 					end
 				end)
@@ -4118,11 +4200,13 @@ end)
 				});
 			end 
 
-			local function update_corners()
+			local function update_corners(thickIn)
 				local w = objects["holder"].Size.X.Offset
 				local h = objects["holder"].Size.Y.Offset
 				local cornerLen = math.floor(w * 0.3)
-				local t = 1
+				-- r47: the preview corners follow the Box Thickness slider
+				-- (1-2) exactly like the real esp renderer
+				local t = math.clamp(tonumber(thickIn) or 1, 1, 2)
 				
 				local function setHoriz(seg, x, y, len)
 					seg.Main.Position = UDim2.fromOffset(x, y)
@@ -4285,7 +4369,7 @@ end)
 					objects[ "weapon" ].Position = dim2(0.5, 0, 1, currentY)
 				end
 
-				update_corners()
+				update_corners(st and st.BoxThickness)
 			end
 
 			local function safe_set_parent(inst, new_parent)
@@ -4343,6 +4427,9 @@ end)
 
 				objects["health_text"].Visible = flag_bool("esp_healthtext")
 				safe_set_parent(objects["health_text"], flag_bool("esp_healthtext") and objects["holder"] or library.cache)
+				-- r47: the health text draws OVER the box + corner boxes
+				-- (ZIndex 10 sits above the boxes' 1 / 2)
+				objects["health_text"].ZIndex = 10
 				objects["health_text"].TextColor3 = flag_color("esp_healthtext_color")
 				objects["health_text"].TextSize = math.max(8, textSize - 2)
 				if objects["health_text"].FontFace then objects["health_text"].FontFace = fontFace end
@@ -4354,7 +4441,9 @@ end)
 					objects["flag"].Visible = true
 					safe_set_parent(objects["flag"], objects["holder"])
 					objects["flag"].TextColor3 = flag_color("esp_flag_innocent")
-					objects["flag"].TextSize = math.max(8, textSize - 2)
+					-- r47: the preview flag text is a bit bigger - the same size as
+					-- the name row text now
+					objects["flag"].TextSize = textSize
 					objects["flag"].AnchorPoint = vec2(0, 0)
 					objects["flag"].Position = dim2(1, 5, 0, flagY)
 					objects["flag"].TextXAlignment = Enum.TextXAlignment.Left
@@ -8507,8 +8596,10 @@ end)
 					BorderColor3 = rgb(0, 0, 0),
 					Size = dim2(0, 1, 0, 12),
 					BorderSizePixel = 0,
-					BackgroundColor3 = themes.preset.outline
-				}) library:apply_theme(main_holder, "outline", "BackgroundColor3") 
+					-- r47: the left bar of the playerlist rows is WHITE
+					BackgroundColor3 = rgb(255, 255, 255)
+				})
+
 				
 				local UIListLayout = library:create("UIListLayout", {
 					Parent = TextButton,
