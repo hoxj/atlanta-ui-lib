@@ -3839,6 +3839,9 @@ end)
 							local glowElems = flags["ESP_GLOW_ELEMENTS"] or {}
 							if type(glowElems) == "string" then glowElems = {glowElems} end
 							local function hasGlow(elem)
+								-- r50: the glow master toggle gates the whole preview glow pass
+								-- (off = nothing glows, whatever the dropdown still has picked)
+								if flags["esp_glow_on"] == false then return false end
 								for _, v in ipairs(glowElems) do if string.lower(tostring(v)) == elem then return true end end
 								return false
 							end
@@ -3850,12 +3853,18 @@ end)
 								local r = cfg.objects["pvglow_" .. name]
 								if not r or not r[1] or not r[1].Parent or r[1].Parent ~= cfg.objects["holder"] then
 									for i = 1, 4 do if r and r[i] then pcall(function() r[i]:Destroy() end) end end
-									local defs = {
-										{ Vector2.new(0, 0), Vector2.new(100, 21) },
-										{ Vector2.new(0, 79), Vector2.new(100, 21) },
-										{ Vector2.new(0, 0), Vector2.new(21, 100) },
-										{ Vector2.new(79, 0), Vector2.new(21, 100) },
-									}
+										local defs = {
+											-- r50: PURE BAND REGIONS - the full edge bands carried the corner
+											-- ramp squares at both ends, and stretched along a side those
+											-- read as gaps near the element corners (the same white-color
+											-- gaps the live esp glow had). the INTERIOR band region between
+											-- the corner squares is a pure one-axis ramp, uniform along its
+											-- whole length - stretched to any size it stays a clean halo
+											{ Vector2.new(21, 0), Vector2.new(58, 21) },
+											{ Vector2.new(21, 79), Vector2.new(58, 21) },
+											{ Vector2.new(0, 21), Vector2.new(21, 58) },
+											{ Vector2.new(79, 21), Vector2.new(21, 58) },
+										}
 									r = {}
 									for i = 1, 4 do
 										local g = library:create("ImageLabel", {
@@ -3901,12 +3910,27 @@ end)
 							-- an element's bounds converted HOLDER-LOCAL (its live Absolute
 							-- bounds minus the holder's own AbsolutePosition)
 							local _hAbs = cfg.objects["holder"].AbsolutePosition
-							local function elemBounds(key)
-								local o = cfg.objects[key]
-								if not o or not o.Parent then return nil end
-								local ap, as = o.AbsolutePosition, o.AbsoluteSize
-								return ap.X - _hAbs.X, ap.Y - _hAbs.Y, as.X, as.Y
-							end
+								local function elemBounds(key)
+									local o = cfg.objects[key]
+									if not o or not o.Parent then return nil end
+									local ap, as = o.AbsolutePosition, o.AbsoluteSize
+									-- r50: TEXT elements - the ring hugs the TEXT's own bounds
+									-- (TextBounds + the label's own alignment), never the label's
+									-- full-width frame box ("the glow recreates itself to be on the
+									-- outline of the text")
+									if o:IsA("TextLabel") then
+										local tb = o.TextBounds
+										if tb and tb.X >= 1 and tb.Y >= 1 then
+											local ox = 0
+											if o.TextXAlignment == Enum.TextXAlignment.Left then ox = 0
+											elseif o.TextXAlignment == Enum.TextXAlignment.Right then ox = as.X - tb.X
+											else ox = (as.X - tb.X) * 0.5 end
+											local oy = (as.Y - tb.Y) * 0.5
+											return ap.X - _hAbs.X + ox, ap.Y - _hAbs.Y + oy, tb.X, tb.Y
+										end
+									end
+									return ap.X - _hAbs.X, ap.Y - _hAbs.Y, as.X, as.Y
+								end
 							local _pe49 = pvExp49()
 							local function syncRing(key, set, col)
 								if hasGlow(set) then
@@ -3961,12 +3985,23 @@ end)
 						do
 							local gradElems = flags["ESP_GRADIENT_ELEMENTS"] or {}
 							if type(gradElems) == "string" then gradElems = {gradElems} end
-							local function hasGrad(elem)
-								for _, v in ipairs(gradElems) do if string.lower(tostring(v)) == elem then return true end end
-								return false
-							end
-							local gSpeed = tonumber(flags["esp_gradient_speed"]) or 1
-							local gPh = os.clock() * gSpeed
+								local function hasGrad(elem)
+									-- r50: the gradient master toggle gates the whole preview
+									-- gradient pass (off = nothing gradients, whatever the dropdown
+									-- still has picked)
+									if flags["esp_gradient_on"] == false then return false end
+									for _, v in ipairs(gradElems) do if string.lower(tostring(v)) == elem then return true end end
+									return false
+								end
+								-- r50: the live gradient SPEED (the old read hit a flag name that
+								-- never existed - the slider registers esp_gradient_speed_s while
+								-- the cfg key esp_gradient_speed is the real one)
+								local gSpeed = tonumber(flags["esp_gradient_speed"]) or 1
+								local _stG50 = get_settings and get_settings()
+								if _stG50 and tonumber(_stG50.esp_gradient_speed) then
+									gSpeed = tonumber(_stG50.esp_gradient_speed)
+								end
+								local gPh = os.clock() * gSpeed
 							local function cyc49(c1, c2, c3, x)
 								x = (x % 1 + 1) % 1
 								local seg = x * 3
@@ -3984,17 +4019,25 @@ end)
 									if not g then
 										g = library:create("UIGradient", { Parent = lbl, Rotation = 0, Name = "PvGrad49" })
 									end
-									local q = math.floor(gPh * 12 + 0.5) / 12
-									if lbl._pvGradQ ~= q or lbl._pvGradC ~= cA or lbl._pvGradB ~= cB or lbl._pvGradBase ~= base then
-										lbl._pvGradQ, lbl._pvGradC, lbl._pvGradB, lbl._pvGradBase = q, cA, cB, base
-										local x = q % 1
-										g.Color = ColorSequence.new({
-											ColorSequenceKeypoint.new(0, cyc49(base, cA, cB, x)),
-											ColorSequenceKeypoint.new(0.3333, cyc49(base, cA, cB, x + 1/3)),
-											ColorSequenceKeypoint.new(0.6667, cyc49(base, cA, cB, x + 2/3)),
-											ColorSequenceKeypoint.new(1, cyc49(base, cA, cB, x + 1)),
-										})
-									end
+												local q = math.floor(gPh * 12 + 0.5) / 12
+												-- r50: the change-guard state rides the cfg TABLE now - writing
+												-- a custom field on an INSTANCE throws ("_pvGradQ is not a valid
+												-- member of TextLabel" - that error killed this whole gradient
+												-- block every single frame, which is why the preview never
+												-- gradiented and everything after it in the loop died too)
+												local _st50 = cfg._pvGrad50
+												if not _st50 then _st50 = {} cfg._pvGrad50 = _st50 end
+												local _rec50 = _st50[key]
+												if not _rec50 or _rec50.q ~= q or _rec50.cA ~= cA or _rec50.cB ~= cB or _rec50.base ~= base then
+													_st50[key] = { q = q, cA = cA, cB = cB, base = base }
+													local x = q % 1
+													g.Color = ColorSequence.new({
+														ColorSequenceKeypoint.new(0, cyc49(base, cA, cB, x)),
+														ColorSequenceKeypoint.new(0.3333, cyc49(base, cA, cB, x + 1/3)),
+														ColorSequenceKeypoint.new(0.6667, cyc49(base, cA, cB, x + 2/3)),
+														ColorSequenceKeypoint.new(1, cyc49(base, cA, cB, x + 1)),
+													})
+												end
 									if not g.Enabled then g.Enabled = true end
 								else
 									local g = lbl and lbl:FindFirstChild("PvGrad49")
@@ -4010,38 +4053,65 @@ end)
 							do
 								local bf = cfg.objects["box_fill"]
 								local bg = bf and bf:FindFirstChildOfClass("UIGradient")
-								if hasGrad("box fill") and bf and bf.Visible and bg then
-									bg.Color = ColorSequence.new({
-										ColorSequenceKeypoint.new(0, flag_color("esp_gradient_end")),
-										ColorSequenceKeypoint.new(0.5, flag_color("esp_boxfill_grad_a")),
-										ColorSequenceKeypoint.new(1, flag_color("esp_boxfill_grad_b")),
-									})
-									bg.Rotation = (gPh * 360) % 360
-								elseif bg then
-									bg.Rotation = -270
-								end
+									if hasGrad("box fill") and bf and bf.Visible and bg then
+										-- r50: the fill's colors TRAVEL through the sequence (12 steps/s -
+										-- the same sliding the live esp wears) while the angle keeps
+										-- rotating
+										local _q50 = math.floor(gPh * 12 + 0.5) / 12
+										local _x50 = _q50 % 1
+										local _b1 = flag_color("esp_gradient_end")
+										local _b2 = flag_color("esp_boxfill_grad_a")
+										local _b3 = flag_color("esp_boxfill_grad_b")
+										bg.Color = ColorSequence.new({
+											ColorSequenceKeypoint.new(0, cyc49(_b1, _b2, _b3, _x50)),
+											ColorSequenceKeypoint.new(0.3333, cyc49(_b1, _b2, _b3, _x50 + 1/3)),
+											ColorSequenceKeypoint.new(0.6667, cyc49(_b1, _b2, _b3, _x50 + 2/3)),
+											ColorSequenceKeypoint.new(1, cyc49(_b1, _b2, _b3, _x50 + 1)),
+										})
+										bg.Rotation = (gPh * 360) % 360
+									elseif bg then
+										bg.Rotation = -270
+									end
 							end
-							-- the corner boxes: the mashed cycle around the ring
-							if cornerOn and cfg.cfg.objects["holder"] then
-								local c1 = flag_color("esp_box_color")
-								local c2 = flag_color("esp_box_grad_a")
-								local c3 = flag_color("esp_box_grad_b")
-								if hasGrad("corner boxes") or hasGrad("box") then
-									local i = 0
-									for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
-										local seg = cfg.objects[name]
-										if seg and seg.Main and seg.Main.Visible then
-											seg.Main.BackgroundColor3 = cyc49(c1, c2, c3, gPh + i / 8)
+								-- the corner boxes: the mashed cycle around the ring
+								-- r50: (a) the r49 double-cfg typo (a guaranteed per-frame
+								-- nil error that killed this whole block) is fixed, and (b) the
+								-- cycle staggers by the segment's own POSITION on the perimeter
+								-- now, not its array index - the colors slide around the ring at
+								-- one constant speed, the same sliding the live esp wears
+								if cornerOn and cfg.objects["holder"] then
+									local c1 = flag_color("esp_box_color")
+									local c2 = flag_color("esp_box_grad_a")
+									local c3 = flag_color("esp_box_grad_b")
+									if hasGrad("corner boxes") or hasGrad("box") then
+										local _cw50 = cfg.objects["holder"].Size.X.Offset
+										local _chh50 = cfg.objects["holder"].Size.Y.Offset
+										local _cl50 = math.floor(_cw50 * 0.3)
+										local _cP50 = 2 * (_cw50 + _chh50)
+										if _cP50 < 1 then _cP50 = 1 end
+										local _cph50 = {
+											LeftTop = _cl50 * 0.5,
+											RightTop = _cw50 - _cl50 * 0.5,
+											RightSide = _cw50 + _cl50 * 0.5,
+											BottomRightSide = _cw50 + _chh50 - _cl50 * 0.5,
+											BottomRightDown = _cw50 + _chh50 + _cl50 * 0.5,
+											BottomLeft = _cw50 + _chh50 + (_cw50 - _cl50 * 0.5),
+											BottomDown = 2 * _cw50 + _chh50 + _cl50 * 0.5,
+											LeftSide = 2 * _cw50 + _chh50 + (_chh50 - _cl50 * 0.5),
+										}
+										for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+											local seg = cfg.objects[name]
+											if seg and seg.Main and seg.Main.Visible then
+												seg.Main.BackgroundColor3 = cyc49(c1, c2, c3, gPh + (_cph50[name] or 0) / _cP50)
+											end
 										end
-										i = i + 1
+									end
+								elseif not cornerOn then
+									local bo = cfg.objects["box_outline"]
+									if bo and hasGrad("box") then
+										bo.Color = cyc49(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), gPh)
 									end
 								end
-							elseif not cornerOn then
-								local bo = cfg.objects["box_outline"]
-								if bo and hasGrad("box") then
-									bo.Color = cyc49(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), gPh)
-								end
-							end
 						end
 					end
 				end)
@@ -4388,14 +4458,51 @@ end)
 					local highC = flag_color("esp_health_high")
 					local midC = flag_color("esp_health_mid")
 					
-					if objects[ "healthbar_gradient" ] then
-						objects[ "healthbar_gradient" ].Color = ColorSequence.new({
-							ColorSequenceKeypoint.new(0, highC),
-							ColorSequenceKeypoint.new(0.5, midC),
-							ColorSequenceKeypoint.new(1, lowC),
-						})
-						objects[ "healthbar_gradient" ].Rotation = 90
-					end
+						if objects[ "healthbar_gradient" ] then
+							-- r50: the healthbar rides the traveling 3-color cycle while it is
+							-- picked in the gradient dropdown ("add healthbar to gradient") -
+							-- the two gradient pickers + High HP are its 3 colors, sliding
+							-- along the bar at 12 steps/s. otherwise the static high/mid/low
+							-- sequence stands exactly as before
+							local _hbOn50 = false
+								if flags["esp_gradient_on"] ~= false then
+									local _ge50 = flags["ESP_GRADIENT_ELEMENTS"]
+									if type(_ge50) == "table" then
+										for _, _gv50 in ipairs(_ge50) do
+											if string.lower(tostring(_gv50)) == "health bar" then _hbOn50 = true break end
+										end
+									end
+								end
+								if _hbOn50 then
+									local _h1 = (st and typeof(st.HealthHigh) == "Color3" and st.HealthHigh) or highC
+									local _h2 = (st and typeof(st.HealthGradientA) == "Color3" and st.HealthGradientA) or _h1
+									local _h3 = (st and typeof(st.HealthGradientB) == "Color3" and st.HealthGradientB) or _h2
+									local _q50 = math.floor(os.clock() * (tonumber(flags["esp_gradient_speed"]) or (st and st.esp_gradient_speed) or 1) * 12 + 0.5) / 12
+									local _x50 = _q50 % 1
+									local function _cyc50(a, b, c, x)
+										x = (x % 1 + 1) % 1
+										local seg = x * 3
+										local i = math.floor(seg) % 3
+										local f = seg - math.floor(seg)
+										local p, qq = a, b
+										if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
+										return p:Lerp(qq, f)
+										end
+									objects[ "healthbar_gradient" ].Color = ColorSequence.new({
+										ColorSequenceKeypoint.new(0, _cyc50(_h1, _h2, _h3, _x50)),
+										ColorSequenceKeypoint.new(0.3333, _cyc50(_h1, _h2, _h3, _x50 + 1/3)),
+										ColorSequenceKeypoint.new(0.6667, _cyc50(_h1, _h2, _h3, _x50 + 2/3)),
+										ColorSequenceKeypoint.new(1, _cyc50(_h1, _h2, _h3, _x50 + 1)),
+									})
+								else
+									objects[ "healthbar_gradient" ].Color = ColorSequence.new({
+										ColorSequenceKeypoint.new(0, highC),
+										ColorSequenceKeypoint.new(0.5, midC),
+										ColorSequenceKeypoint.new(1, lowC),
+									})
+								end
+								objects[ "healthbar_gradient" ].Rotation = 90
+						end
 					
 					local barHeight = math.max(math.floor(fullH * mult), 1)
 					local visibleHeight = math.min(barHeight, fullH)
@@ -4566,7 +4673,13 @@ end)
 				-- (ZIndex 10 sits above the boxes' 1 / 2)
 				objects["health_text"].ZIndex = 10
 				objects["health_text"].TextColor3 = flag_color("esp_healthtext_color")
-				objects["health_text"].TextSize = math.max(8, textSize - 2)
+						-- r50: pixel-7 preview health text bigger (the same bump the live
+						-- esp got - the pixel-7 glyphs read as specks at the small size)
+						local _ht50 = math.max(8, textSize - 2)
+						if (st and st.ESPFontName) == "Smallest Pixel 7" then
+							_ht50 = math.max(18, _ht50)
+						end
+						objects["health_text" ].TextSize = _ht50
 				if objects["health_text"].FontFace then objects["health_text"].FontFace = fontFace end
 
 				local flagLineH = math.max(12, textSize - 2) + 2
