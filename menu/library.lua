@@ -1,4 +1,13 @@
 
+
+-- arsenic round 45: THE GENERATION GUARD (the re-execute memory leak fix).
+-- the library runs task.spawn loops (the esp-preview health loop + one per
+-- colorpicker rainbow-flag loop) that NEVER exited when the main script was
+-- re-executed - every re-execute stacked a whole second library (its ScreenGuis,
+-- its connections, its loops) on top of the old one: that was the lag after a
+-- few minutes. the loops below now exit the moment a newer arsenic execution
+-- takes over (_G.SKGen moves), so the whole previous library is garbage-collected.
+-- standalone library runs (no _G.SKGenAtLibLoad set) behave exactly as before.
 -- variables
 	local uis = cloneref(game:GetService("UserInputService"))
 	local players = cloneref(game:GetService("Players"))
@@ -524,7 +533,7 @@ local function get_config_name_from_path(file)
 			for _, v in flags do
 				if type(v) == "table" and v.key then
 					Config[_] = {active = v.active, mode = v.mode, key = tostring(v.key)}
-				elseif type(v) == "table" and v["Transparency"] and v["Color"] then
+				elseif type(v) == "table" and v["Transparency"] ~= nil and v["Color"] ~= nil then
 					Config[_] = {Transparency = v["Transparency"], Color = v["Color"]:ToHex()}
 				else
 					Config[_] = v
@@ -541,12 +550,12 @@ local function get_config_name_from_path(file)
 				local function_set = library.config_flags[_]
 				
 				if function_set then 
-					if type(v) == "table" and v["Transparency"] and v["Color"] then
-						function_set(hex(v["Color"]), v["Transparency"])
+					if type(v) == "table" and v["Transparency"] ~= nil and v["Color"] ~= nil then
+						pcall(function() function_set(hex(v["Color"]), v["Transparency"]) end)
 					elseif type(v) == "table" and v["active"] then 
-						function_set(v)
+						pcall(function_set, v)
 					else 
-						function_set(v)
+						pcall(function_set, v)
 					end
 				end 
 			end
@@ -3751,7 +3760,7 @@ end)
 						-- length = 30% of the box width, 1px lines + the 1px black
 						-- outline ring. arsenic's round-32 pack drives the same
 						-- frames with identical values - the two never fight.
-						local cornerOn = flag_bool("esp_box") and string.lower(tostring(flags["esp_box_mode"] or "")) == "corner boxes"
+						local cornerOn = flag_bool("esp_box") and flags["esp_box_mode"] == "Corner Boxes"
 						for _, name in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
 							local seg = cfg.objects[name]
 							if seg and seg.Main and seg.Outline then
@@ -4382,7 +4391,7 @@ end)
 				end
 
 				if flag_bool("esp_box") then
-					if string.lower(tostring(flags["esp_box_mode"] or "")) == "corner boxes" then
+					if flags["esp_box_mode"] == "Corner Boxes" then
 						safe_set_parent(objects["box_handler"], library.cache)
 						safe_set_parent(objects["box_outline"], library.cache)
 						for _, name in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
@@ -4439,7 +4448,7 @@ end)
 			end
 
 			task.spawn(function()
-				while true do 
+				while _G.SKGen == (_G.SKGenAtLibLoad or _G.SKGen) do 
 					task.wait()
 					cfg.change_health()
 				end 
@@ -6361,7 +6370,7 @@ end)
 			end)
 
 			task.spawn(function()
-				while true do 
+				while _G.SKGen == (_G.SKGenAtLibLoad or _G.SKGen) do 
 					task.wait()
 					if flags[cfg.flag .. "_RAINBOW_FLAG"] then 
 						cfg.set(
@@ -8178,7 +8187,7 @@ end)
 					sel[val] = true
 				end
 				for itemName, row in pairs(rows) do
-					row.Visible = (sel[string.lower(tostring(itemName))] == true or sel[itemName] == true)
+					row.Visible = (sel[itemName] == true)
 				end
 			end
 			ddOptions.callback = function(value)
