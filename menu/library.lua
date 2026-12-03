@@ -3829,11 +3829,12 @@ end)
 							end
 						end
 
-						-- r47: THE PREVIEW GLOW - the exact atlanta window-glow (the
-						-- 9-slice glow image + slice center the menu windows wear) parked
-						-- behind the preview elements, gated by the SAME ESP_GLOW_ELEMENTS
-						-- multi-select + the esp_glow_strength slider the esp tab owns.
-						-- the healthbar glow mirrors the preview bar's own gradient
+						-- r49: THE PREVIEW GLOW = THE BORDER RING - four halo strips expanding
+						-- OUTWARD from each element's own bounds (never covering it),
+						-- aligned holder-relative through the live Absolute reads MINUS the
+						-- holder's own AbsolutePosition (the old block fed screen coords in
+						-- as holder-local offsets - the rings sat way off), strength =
+						-- EXPANSION, and the strips never touch the element area (no fill)
 						do
 							local glowElems = flags["ESP_GLOW_ELEMENTS"] or {}
 							if type(glowElems) == "string" then glowElems = {glowElems} end
@@ -3841,82 +3842,206 @@ end)
 								for _, v in ipairs(glowElems) do if string.lower(tostring(v)) == elem then return true end end
 								return false
 							end
-							local gTrans = math.clamp(1 - ((tonumber(flags["esp_glow_strength"]) or 5) / 10) * 0.85, 0.1, 0.96)
-							local function pvGlow(name)
-								local g = cfg.objects["pvglow_" .. name]
-								if not g or not g.Parent or g.Parent ~= cfg.objects["holder"] then
-									g = library:create("ImageLabel", {
-										Name = "",
-										BackgroundTransparency = 1,
-										Image = "rbxassetid://18245826428",
-										ScaleType = Enum.ScaleType.Slice,
-										SliceCenter = rect(vec2(21, 21), vec2(79, 79)),
-										ZIndex = 0,
-										Visible = false
-									})
-									g.Parent = cfg.objects["holder"]
-									cfg.objects["pvglow_" .. name] = g
+							local function pvExp49()
+								local s = tonumber(flags["esp_glow_strength"]) or 5
+								return math.floor(math.clamp(4 + s * 1.6, 5, 20) + 0.5)
+							end
+							local function pvRing(name)
+								local r = cfg.objects["pvglow_" .. name]
+								if not r or not r[1] or not r[1].Parent or r[1].Parent ~= cfg.objects["holder"] then
+									for i = 1, 4 do if r and r[i] then pcall(function() r[i]:Destroy() end) end end
+									local defs = {
+										{ Vector2.new(0, 0), Vector2.new(100, 21) },
+										{ Vector2.new(0, 79), Vector2.new(100, 21) },
+										{ Vector2.new(0, 0), Vector2.new(21, 100) },
+										{ Vector2.new(79, 0), Vector2.new(21, 100) },
+									}
+									r = {}
+									for i = 1, 4 do
+										local g = library:create("ImageLabel", {
+											Name = "",
+											BackgroundTransparency = 1,
+											Image = "rbxassetid://18245826428",
+											ScaleType = Enum.ScaleType.Stretch,
+											ImageRectOffset = defs[i][1],
+											ImageRectSize = defs[i][2],
+											ZIndex = 0,
+											Visible = false
+										})
+										g.Parent = cfg.objects["holder"]
+										r[i] = g
+									end
+									cfg.objects["pvglow_" .. name] = r
 								end
-								return g
+								return r
 							end
 							local function glowOff(name)
-								local g = cfg.objects["pvglow_" .. name]
-								if g and g.Visible then g.Visible = false end
-							end
-							local function syncObj(key, set, col)
-								if cfg.objects[key] and cfg.objects[key].Parent == cfg.objects["holder"] and cfg.objects[key].Visible and hasGlow(set) then
-									local g = pvGlow(set)
-									local ap = cfg.objects[key].AbsolutePosition
-									local asz = cfg.objects[key].AbsoluteSize
-									g.Position = dim2(0, ap.X - 12, 0, ap.Y - 10)
-									g.Size = dim2(0, asz.X + 24, 0, asz.Y + 20)
-									g.ImageColor3 = col or rgb(255, 255, 255)
-									g.ImageTransparency = gTrans
-									g.Visible = true
-								else
-									glowOff(set)
+								local r = cfg.objects["pvglow_" .. name]
+								if r then
+									for i = 1, 4 do if r[i] and r[i].Visible then r[i].Visible = false end end
 								end
 							end
-							-- the box glow rides the HOLDER bounds (covers the box-mode box AND
-							-- the corner ring area)
-							if flag_bool("esp_box") and hasGlow("box") and cfg.objects["holder"].Parent == items.viewportframe then
-								local g = pvGlow("box")
-								local ap = cfg.objects["holder"].AbsolutePosition
-								local asz = cfg.objects["holder"].AbsoluteSize
-								g.Position = dim2(0, ap.X - 12, 0, ap.Y - 12)
-								g.Size = dim2(0, asz.X + 24, 0, asz.Y + 24)
-								g.ImageColor3 = flag_color("esp_box_color")
-								g.ImageTransparency = gTrans
-								g.Visible = true
+							local function ringSet(r, x, y, w, h, exp, col)
+								if not r or not r[1] then return end
+								local e2 = exp * 2
+								r[1].Position = UDim2.new(0, x - exp, 0, y - exp)
+								r[1].Size = UDim2.new(0, w + e2, 0, exp)
+								r[2].Position = UDim2.new(0, x - exp, 0, y + h)
+								r[2].Size = UDim2.new(0, w + e2, 0, exp)
+								r[3].Position = UDim2.new(0, x - exp, 0, y)
+								r[3].Size = UDim2.new(0, exp, 0, h)
+								r[4].Position = UDim2.new(0, x + w, 0, y)
+								r[4].Size = UDim2.new(0, exp, 0, h)
+								for i = 1, 4 do
+									if col then r[i].ImageColor3 = col end
+									r[i].ImageTransparency = 0.5
+									r[i].Visible = true
+								end
+							end
+							-- an element's bounds converted HOLDER-LOCAL (its live Absolute
+							-- bounds minus the holder's own AbsolutePosition)
+							local _hAbs = cfg.objects["holder"].AbsolutePosition
+							local function elemBounds(key)
+								local o = cfg.objects[key]
+								if not o or not o.Parent then return nil end
+								local ap, as = o.AbsolutePosition, o.AbsoluteSize
+								return ap.X - _hAbs.X, ap.Y - _hAbs.Y, as.X, as.Y
+							end
+							local _pe49 = pvExp49()
+							local function syncRing(key, set, col)
+								if hasGlow(set) then
+									local bx, by, bw, bh = elemBounds(key)
+									if bx then
+										ringSet(pvRing(set), bx, by, bw, bh, _pe49, col)
+										return
+									end
+								end
+								glowOff(set)
+							end
+							-- the box ring rides the HOLDER's own bounds (covers the
+							-- box-mode box AND the corner ring area)
+							if hasGlow("box") then
+								local hw = cfg.objects["holder"].AbsoluteSize
+								ringSet(pvRing("box"), 0, 0, hw.X, hw.Y, _pe49, flag_color("esp_box_color"))
 							else
 								glowOff("box")
 							end
-							if hasGlow("health bar") and cfg.objects["healthbar_holder"].Parent == cfg.objects["holder"] and cfg.objects["healthbar_holder"].Visible then
-								local g = pvGlow("health bar")
-								local ap = cfg.objects["healthbar_holder"].AbsolutePosition
-								local asz = cfg.objects["healthbar_holder"].AbsoluteSize
-								g.Position = dim2(0, ap.X - 12, 0, ap.Y - 12)
-								g.Size = dim2(0, asz.X + 24, 0, asz.Y + 24)
-								g.ImageColor3 = rgb(255, 255, 255)
-								g.ImageTransparency = gTrans
-								g.Visible = true
-								local gg = g:FindFirstChild("SKGlowGrad")
-								if not gg then
-									gg = library:create("UIGradient", { Parent = g, Rotation = 90, Name = "SKGlowGrad" })
-								end
-								if cfg.objects["healthbar_gradient"] then
-									gg.Color = cfg.objects["healthbar_gradient"].Color
+							-- the healthbar ring carries the bar's own gradient
+							if hasGlow("health bar") and cfg.objects["healthbar_holder"] and cfg.objects["healthbar_holder"].Visible then
+								local bx, by, bw, bh = elemBounds("healthbar_holder")
+								if bx then
+									local r = pvRing("health bar")
+									ringSet(r, bx, by, bw, bh, _pe49, rgb(255, 255, 255))
+									local hbGrad = cfg.objects["healthbar_gradient"]
+									for i = 1, 4 do
+										local g2 = r[i]:FindFirstChild("PvGlowGrad")
+										if not g2 then
+											g2 = library:create("UIGradient", { Parent = r[i], Rotation = 90, Name = "PvGlowGrad" })
+										end
+										if g2 and hbGrad and g2.Color ~= hbGrad.Color then g2.Color = hbGrad.Color end
+									end
 								end
 							else
 								glowOff("health bar")
 							end
-							syncObj("ammobar_holder", "ammo bar", flag_color("esp_ammo_bar_color"))
-							syncObj("name", "name", flag_color("esp_name_color"))
-							syncObj("distance", "distance", flag_color("esp_distance_color"))
-							syncObj("weapon", "tool", flag_color("esp_weapon_color"))
-							syncObj("ammo_text", "ammo text", flag_color("esp_ammo_text_color"))
-							syncObj("health_text", "health text", flag_color("esp_healthtext_color"))
-							syncObj("flag", "flags", flag_color("esp_flag_innocent"))
+							syncRing("ammobar_holder", "ammo bar", flag_color("esp_ammo_bar_color"))
+							syncRing("name", "name", flag_color("esp_name_color"))
+							syncRing("distance", "distance", flag_color("esp_distance_color"))
+							syncRing("weapon", "tool", flag_color("esp_weapon_color"))
+							syncRing("ammo_text", "ammo text", flag_color("esp_ammo_text_color"))
+							syncRing("health_text", "health text", flag_color("esp_healthtext_color"))
+							syncRing("flag", "flags", flag_color("esp_flag_innocent"))
+						end
+						-- r49: THE PREVIEW GRADIENTS - the same methods the live ESP
+						-- wears: the text labels ride the traveling 3-color blend
+						-- (and their base color is re-pinned to the base flag color so
+						-- a team color never bleeds through), the box fill is the
+						-- static mashed sequence with the ROTATING angle, the corner
+						-- boxes / the box stroke cycle the mashed colors around the ring
+						do
+							local gradElems = flags["ESP_GRADIENT_ELEMENTS"] or {}
+							if type(gradElems) == "string" then gradElems = {gradElems} end
+							local function hasGrad(elem)
+								for _, v in ipairs(gradElems) do if string.lower(tostring(v)) == elem then return true end end
+								return false
+							end
+							local gSpeed = tonumber(flags["esp_gradient_speed"]) or 1
+							local gPh = os.clock() * gSpeed
+							local function cyc49(c1, c2, c3, x)
+								x = (x % 1 + 1) % 1
+								local seg = x * 3
+								local i = math.floor(seg) % 3
+								local f = seg - math.floor(seg)
+								local a, b = c1, c2
+								if i == 1 then a, b = c2, c3 elseif i == 2 then a, b = c3, c1 end
+								return a:Lerp(b, f)
+							end
+							local function trip49(key, set, base, cA, cB)
+								local lbl = cfg.objects[key]
+								if hasGrad(set) and lbl and lbl.Parent then
+									if lbl.TextColor3 ~= base then lbl.TextColor3 = base end
+									local g = lbl:FindFirstChild("PvGrad49")
+									if not g then
+										g = library:create("UIGradient", { Parent = lbl, Rotation = 0, Name = "PvGrad49" })
+									end
+									local q = math.floor(gPh * 12 + 0.5) / 12
+									if lbl._pvGradQ ~= q or lbl._pvGradC ~= cA or lbl._pvGradB ~= cB or lbl._pvGradBase ~= base then
+										lbl._pvGradQ, lbl._pvGradC, lbl._pvGradB, lbl._pvGradBase = q, cA, cB, base
+										local x = q % 1
+										g.Color = ColorSequence.new({
+											ColorSequenceKeypoint.new(0, cyc49(base, cA, cB, x)),
+											ColorSequenceKeypoint.new(0.3333, cyc49(base, cA, cB, x + 1/3)),
+											ColorSequenceKeypoint.new(0.6667, cyc49(base, cA, cB, x + 2/3)),
+											ColorSequenceKeypoint.new(1, cyc49(base, cA, cB, x + 1)),
+										})
+									end
+									if not g.Enabled then g.Enabled = true end
+								else
+									local g = lbl and lbl:FindFirstChild("PvGrad49")
+									if g and g.Enabled then g.Enabled = false end
+								end
+							end
+							trip49("name", "name", flag_color("esp_name_color"), flag_color("esp_name_grad_a"), flag_color("esp_name_grad_b"))
+							trip49("distance", "distance", flag_color("esp_distance_color"), flag_color("esp_distance_grad_a"), flag_color("esp_distance_grad_b"))
+							trip49("weapon", "tool", flag_color("esp_weapon_color"), flag_color("esp_weapon_grad_a"), flag_color("esp_weapon_grad_b"))
+							trip49("ammo_text", "ammo text", flag_color("esp_ammo_text_color"), flag_color("esp_ammo_text_grad_a"), flag_color("esp_ammo_text_grad_b"))
+							trip49("health_text", "health text", flag_color("esp_healthtext_color"), flag_color("esp_healthtext_grad_a"), flag_color("esp_healthtext_grad_b"))
+							-- the box fill: the static mashed sequence + rotating angle
+							do
+								local bf = cfg.objects["box_fill"]
+								local bg = bf and bf:FindFirstChildOfClass("UIGradient")
+								if hasGrad("box fill") and bf and bf.Visible and bg then
+									bg.Color = ColorSequence.new({
+										ColorSequenceKeypoint.new(0, flag_color("esp_gradient_end")),
+										ColorSequenceKeypoint.new(0.5, flag_color("esp_boxfill_grad_a")),
+										ColorSequenceKeypoint.new(1, flag_color("esp_boxfill_grad_b")),
+									})
+									bg.Rotation = (gPh * 360) % 360
+								elseif bg then
+									bg.Rotation = -270
+								end
+							end
+							-- the corner boxes: the mashed cycle around the ring
+							if cornerOn and cfg.cfg.objects["holder"] then
+								local c1 = flag_color("esp_box_color")
+								local c2 = flag_color("esp_box_grad_a")
+								local c3 = flag_color("esp_box_grad_b")
+								if hasGrad("corner boxes") or hasGrad("box") then
+									local i = 0
+									for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+										local seg = cfg.objects[name]
+										if seg and seg.Main and seg.Main.Visible then
+											seg.Main.BackgroundColor3 = cyc49(c1, c2, c3, gPh + i / 8)
+										end
+										i = i + 1
+									end
+								end
+							elseif not cornerOn then
+								local bo = cfg.objects["box_outline"]
+								if bo and hasGrad("box") then
+									bo.Color = cyc49(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), gPh)
+								end
+							end
 						end
 					end
 				end)
