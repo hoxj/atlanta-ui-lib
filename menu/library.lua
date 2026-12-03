@@ -3907,6 +3907,69 @@ end)
 									r[i].Visible = true
 								end
 							end
+							-- r51: THE 9-SLICE GLOW ("check how this script uses glow and apply
+							-- it") - the reference esp's BoxGlow: ONE ImageLabel with the glow
+							-- image 9-sliced (SliceCenter 21,21 -> 79,79) wrapped around the
+							-- element, so the halo hugs its outline as ONE continuous soft
+							-- frame - real corner falloffs, no strip junctions, nothing over
+							-- the element. the strips stay for the text rings; the strength
+							-- slider drives the halo's opacity (a soft falloff reads wider the
+							-- more opaque it gets)
+							local function pvSlice(name)
+								local img = cfg.objects["pvsl_" .. name]
+								if not img or not img.Parent or img.Parent ~= cfg.objects["holder"] then
+									if img then pcall(function() img:Destroy() end) end
+									img = library:create("ImageLabel", {
+										Name = "",
+										BackgroundTransparency = 1,
+										Image = "rbxassetid://18245826428",
+										ScaleType = Enum.ScaleType.Slice,
+										SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
+										ZIndex = 0,
+										Visible = false
+									})
+									img.Parent = cfg.objects["holder"]
+									cfg.objects["pvsl_" .. name] = img
+								end
+								return img
+							end
+							local function pvSliceSet(img, x, y, w, h, col)
+								if not img then return end
+								img.Position = UDim2.new(0, x - 21, 0, y - 21)
+								img.Size = UDim2.new(0, w + 42, 0, h + 42)
+								if col then img.ImageColor3 = col end
+								local _s51 = tonumber(flags["esp_glow_strength"]) or 5
+								img.ImageTransparency = math.clamp(0.85 - _s51 * 0.07, 0.05, 0.8)
+								img.Visible = true
+							end
+							local function pvSliceOff(name)
+								local img = cfg.objects["pvsl_" .. name]
+								if img and img.Visible then img.Visible = false end
+							end
+							-- the traveling tint helper (the same 3-color cycle math the
+							-- gradient block below wears) + the gradient-family gate
+							local function _cyc51(a, b, c, x)
+								x = (x % 1 + 1) % 1
+								local seg = x * 3
+								local i = math.floor(seg) % 3
+								local f = seg - math.floor(seg)
+								local p, qq = a, b
+								if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
+								return p:Lerp(qq, f)
+							end
+							local function _gOn51(elem)
+								if flags["esp_gradient_on"] == false then return false end
+								for _, v in ipairs(flags["ESP_GRADIENT_ELEMENTS"] or {}) do
+									if string.lower(tostring(v)) == elem then return true end
+								end
+								return false
+							end
+							local _sp51 = tonumber(flags["esp_gradient_speed"]) or 1
+							local _stg51 = get_settings and get_settings()
+							if _stg51 and tonumber(_stg51.esp_gradient_speed) then
+								_sp51 = tonumber(_stg51.esp_gradient_speed)
+							end
+							local _gph51 = os.clock() * _sp51
 							-- an element's bounds converted HOLDER-LOCAL (its live Absolute
 							-- bounds minus the holder's own AbsolutePosition)
 							local _hAbs = cfg.objects["holder"].AbsolutePosition
@@ -3942,33 +4005,79 @@ end)
 								end
 								glowOff(set)
 							end
-							-- the box ring rides the HOLDER's own bounds (covers the
-							-- box-mode box AND the corner ring area)
-							if hasGlow("box") then
-								local hw = cfg.objects["holder"].AbsoluteSize
-								ringSet(pvRing("box"), 0, 0, hw.X, hw.Y, _pe49, flag_color("esp_box_color"))
-							else
-								glowOff("box")
+							-- the box ring rides the HOLDER's own bounds. r51: THE 9-SLICE -
+							-- the reference esp's BoxGlow: one 9-sliced image hugging the
+							-- outline as a continuous halo, tinted with the box's base color -
+							-- or the traveling cycle ONLY while the gradient family is on for
+							-- the box ("turning on glow while gradient toggle is off the
+							-- gradient function runs nuntheless" - fixed here: glow on +
+							-- gradient off = the plain base color halo). corner mode = a mini
+							-- slice per corner segment ("for corner boxes make sure the glow is
+							-- only at the corner boxes")
+							local _bt51 = flag_color("esp_box_color")
+							if _gOn51("box") or _gOn51("corner boxes") then
+								_bt51 = _cyc51(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), _gph51)
 							end
-							-- the healthbar ring carries the bar's own gradient
-							if hasGlow("health bar") and cfg.objects["healthbar_holder"] and cfg.objects["healthbar_holder"].Visible then
-								local bx, by, bw, bh = elemBounds("healthbar_holder")
-								if bx then
-									local r = pvRing("health bar")
-									ringSet(r, bx, by, bw, bh, _pe49, rgb(255, 255, 255))
-									local hbGrad = cfg.objects["healthbar_gradient"]
-									for i = 1, 4 do
-										local g2 = r[i]:FindFirstChild("PvGlowGrad")
-										if not g2 then
-											g2 = library:create("UIGradient", { Parent = r[i], Rotation = 90, Name = "PvGlowGrad" })
+							if hasGlow("box") or hasGlow("corner boxes") then
+								if cornerOn then
+									for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
+										local _seg51 = cfg.objects[_nm51]
+										if _seg51 and _seg51.Main and _seg51.Main.Visible then
+											pvSliceSet(pvSlice("cb" .. _nm51), _seg51.Main.Position.X.Offset, _seg51.Main.Position.Y.Offset, _seg51.Main.Size.X.Offset, _seg51.Main.Size.Y.Offset, _bt51)
+										else
+											pvSliceOff("cb" .. _nm51)
 										end
-										if g2 and hbGrad and g2.Color ~= hbGrad.Color then g2.Color = hbGrad.Color end
+									end
+									pvSliceOff("box")
+								else
+									local hw = cfg.objects["holder"].AbsoluteSize
+									pvSliceSet(pvSlice("box"), 0, 0, hw.X, hw.Y, _bt51)
+									for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
+										pvSliceOff("cb" .. _nm51)
 									end
 								end
 							else
-								glowOff("health bar")
+								pvSliceOff("box")
+								for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
+									pvSliceOff("cb" .. _nm51)
+								end
 							end
-							syncRing("ammobar_holder", "ammo bar", flag_color("esp_ammo_bar_color"))
+							-- the healthbar ring = the 9-slice; the bar's own gradient rides it
+							-- ONLY while the gradient family is on for the health bar (glow on +
+							-- gradient off = the plain bar-top colored halo), never covering the
+							-- bar itself
+							if hasGlow("health bar") and cfg.objects["healthbar_holder"] and cfg.objects["healthbar_holder"].Visible then
+								local bx, by, bw, bh = elemBounds("healthbar_holder")
+								if bx then
+									local img = pvSlice("health bar")
+									local _hbc51 = rgb(255, 255, 255)
+									local hbGrad = cfg.objects["healthbar_gradient"]
+									local g2 = img:FindFirstChild("PvGlowGrad51")
+									if _gOn51("health bar") then
+										if not g2 then
+											g2 = library:create("UIGradient", { Parent = img, Rotation = 90, Name = "PvGlowGrad51" })
+										end
+										if g2 and hbGrad and g2.Color ~= hbGrad.Color then g2.Color = hbGrad.Color end
+										if g2 and not g2.Enabled then g2.Enabled = true end
+									else
+										local _kp51 = hbGrad and hbGrad.Color and hbGrad.Color.Keypoints
+										_hbc51 = (_kp51 and _kp51[1] and _kp51[1].Value) or rgb(255, 255, 255)
+										if g2 and g2.Enabled then g2.Enabled = false end
+								end
+									pvSliceSet(img, bx, by, bw, bh, _hbc51)
+								end
+							else
+								pvSliceOff("health bar")
+							end
+							-- r51: the ammo bar ring = the 9-slice at its own bounds
+							if hasGlow("ammo bar") and cfg.objects["ammobar_holder"] and cfg.objects["ammobar_holder"].Visible then
+								local bx, by, bw, bh = elemBounds("ammobar_holder")
+								if bx then
+									pvSliceSet(pvSlice("ab"), bx, by, bw, bh, flag_color("esp_ammo_bar_color"))
+								end
+							else
+								pvSliceOff("ab")
+							end
 							syncRing("name", "name", flag_color("esp_name_color"))
 							syncRing("distance", "distance", flag_color("esp_distance_color"))
 							syncRing("weapon", "tool", flag_color("esp_weapon_color"))
@@ -4062,12 +4171,21 @@ end)
 										local _b1 = flag_color("esp_gradient_end")
 										local _b2 = flag_color("esp_boxfill_grad_a")
 										local _b3 = flag_color("esp_boxfill_grad_b")
-										bg.Color = ColorSequence.new({
-											ColorSequenceKeypoint.new(0, cyc49(_b1, _b2, _b3, _x50)),
-											ColorSequenceKeypoint.new(0.3333, cyc49(_b1, _b2, _b3, _x50 + 1/3)),
-											ColorSequenceKeypoint.new(0.6667, cyc49(_b1, _b2, _b3, _x50 + 2/3)),
-											ColorSequenceKeypoint.new(1, cyc49(_b1, _b2, _b3, _x50 + 1)),
-										})
+												-- r51: 9 keypoints (0 .. 1 in 1/8 steps) - the old 4-keypoint
+												-- cycle showed its knees (the 3 color legs' junctions) as
+												-- "connection points" inside the fill; the doubled resolution
+												-- is one smooth blend
+												bg.Color = ColorSequence.new({
+													ColorSequenceKeypoint.new(0.0000, cyc49(_b1, _b2, _b3, _x50)),
+													ColorSequenceKeypoint.new(0.1250, cyc49(_b1, _b2, _b3, _x50 + 1/8)),
+													ColorSequenceKeypoint.new(0.2500, cyc49(_b1, _b2, _b3, _x50 + 2/8)),
+													ColorSequenceKeypoint.new(0.3750, cyc49(_b1, _b2, _b3, _x50 + 3/8)),
+													ColorSequenceKeypoint.new(0.5000, cyc49(_b1, _b2, _b3, _x50 + 4/8)),
+													ColorSequenceKeypoint.new(0.6250, cyc49(_b1, _b2, _b3, _x50 + 5/8)),
+													ColorSequenceKeypoint.new(0.7500, cyc49(_b1, _b2, _b3, _x50 + 6/8)),
+													ColorSequenceKeypoint.new(0.8750, cyc49(_b1, _b2, _b3, _x50 + 7/8)),
+													ColorSequenceKeypoint.new(1.0000, cyc49(_b1, _b2, _b3, _x50 + 1)),
+												})
 										bg.Rotation = (gPh * 360) % 360
 									elseif bg then
 										bg.Rotation = -270
@@ -4079,39 +4197,115 @@ end)
 								-- cycle staggers by the segment's own POSITION on the perimeter
 								-- now, not its array index - the colors slide around the ring at
 								-- one constant speed, the same sliding the live esp wears
-								if cornerOn and cfg.objects["holder"] then
-									local c1 = flag_color("esp_box_color")
-									local c2 = flag_color("esp_box_grad_a")
-									local c3 = flag_color("esp_box_grad_b")
-									if hasGrad("corner boxes") or hasGrad("box") then
-										local _cw50 = cfg.objects["holder"].Size.X.Offset
-										local _chh50 = cfg.objects["holder"].Size.Y.Offset
-										local _cl50 = math.floor(_cw50 * 0.3)
-										local _cP50 = 2 * (_cw50 + _chh50)
-										if _cP50 < 1 then _cP50 = 1 end
-										local _cph50 = {
-											LeftTop = _cl50 * 0.5,
-											RightTop = _cw50 - _cl50 * 0.5,
-											RightSide = _cw50 + _cl50 * 0.5,
-											BottomRightSide = _cw50 + _chh50 - _cl50 * 0.5,
-											BottomRightDown = _cw50 + _chh50 + _cl50 * 0.5,
-											BottomLeft = _cw50 + _chh50 + (_cw50 - _cl50 * 0.5),
-											BottomDown = 2 * _cw50 + _chh50 + _cl50 * 0.5,
-											LeftSide = 2 * _cw50 + _chh50 + (_chh50 - _cl50 * 0.5),
-										}
-										for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
-											local seg = cfg.objects[name]
-											if seg and seg.Main and seg.Main.Visible then
-												seg.Main.BackgroundColor3 = cyc49(c1, c2, c3, gPh + (_cph50[name] or 0) / _cP50)
+									if cornerOn and cfg.objects["holder"] then
+										local c1 = flag_color("esp_box_color")
+										local c2 = flag_color("esp_box_grad_a")
+										local c3 = flag_color("esp_box_grad_b")
+										if hasGrad("corner boxes") or hasGrad("box") then
+											local _cw51 = cfg.objects["holder"].Size.X.Offset
+											local _chh51 = cfg.objects["holder"].Size.Y.Offset
+											local _cP51 = 2 * (_cw51 + _chh51)
+											if _cP51 < 1 then _cP51 = 1 end
+											local function _pPh51(x, y, horiz)
+												local s
+												if horiz then
+													local m = x
+													if y < _chh51 * 0.5 then s = m else s = _cw51 + _chh51 + (_cw51 - m) end
+												else
+													local m = y
+													if x < _cw51 * 0.5 then s = 2 * _cw51 + _chh51 + (_chh51 - m) else s = _cw51 + m end
+												end
+												return gPh + s / _cP51
 											end
+											-- r51: THE SEAMLESS RING ("for the corner box, box and fill box
+											-- the gradient doesnt look like gradient since i see like
+											-- connection/stop points"): every segment carries its own
+											-- UIGradient whose 3 keypoints sample the cycle at the
+											-- segment's START / MIDDLE / END perimeter positions - the
+											-- endpoint colors are SHARED between neighbors, so the whole
+											-- ring reads as one continuous piecewise gradient (the colors
+											-- keep sliding around it, 12 steps/s, one constant speed)
+											local _q51 = math.floor(gPh * 12 + 0.5) / 12
+											local _st51 = cfg._pvSeg51
+											if not _st51 then _st51 = {} cfg._pvSeg51 = _st51 end
+											for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+												local seg = cfg.objects[name]
+												if seg and seg.Main and seg.Main.Visible then
+													local _main51 = seg.Main
+													local _x51 = _main51.Position.X.Offset
+													local _y51 = _main51.Position.Y.Offset
+													local _w51 = _main51.Size.X.Offset
+													local _h51 = _main51.Size.Y.Offset
+													local _hz51 = _w51 > _h51
+													local _len51 = _hz51 and _w51 or _h51
+													_main51.BackgroundColor3 = rgb(255, 255, 255)
+													local g = _main51:FindFirstChild("PvSegGrad")
+													if not g then
+														g = library:create("UIGradient", { Name = "PvSegGrad", Rotation = _hz51 and 0 or 90, Parent = _main51 })
+													end
+													local _r51 = _st51[name]
+													if not _r51 or _r51.q ~= _q51 or _r51.w ~= _cw51 or _r51.h ~= _chh51 or _r51.c1 ~= c1 or _r51.c2 ~= c2 or _r51.c3 ~= c3 then
+														_st51[name] = { q = _q51, w = _cw51, h = _chh51, c1 = c1, c2 = c2, c3 = c3 }
+														local _m1p51 = _pPh51(_x51, _y51, _hz51)
+														local _m2p51 = _hz51 and _pPh51(_x51 + _len51 * 0.5, _y51, _hz51) or _pPh51(_x51, _y51 + _len51 * 0.5, _hz51)
+														local _m3p51 = _hz51 and _pPh51(_x51 + _len51, _y51, _hz51) or _pPh51(_x51, _y51 + _len51, _hz51)
+														g.Color = ColorSequence.new({
+															ColorSequenceKeypoint.new(0, cyc49(c1, c2, c3, _m1p51)),
+															ColorSequenceKeypoint.new(0.5, cyc49(c1, c2, c3, _m2p51)),
+															ColorSequenceKeypoint.new(1, cyc49(c1, c2, c3, _m3p51)),
+														})
+													end
+													if not g.Enabled then g.Enabled = true end
+												end
+											end
+										else
+												for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+													local seg = cfg.objects[name]
+														local g = seg and seg.Main and seg.Main:FindFirstChild("PvSegGrad")
+														if g and g.Enabled then g.Enabled = false end
+													end
+											end
+									elseif not cornerOn then
+										local bo = cfg.objects["box_outline"]
+										if bo and hasGrad("box") then
+											-- r51: the box stroke carries a REAL UIGradient now (the
+											-- reference esp's BoxOutlineGradient - a UIGradient parented
+											-- to the UIStroke): the traveling cycle rides it as one
+											-- smooth vertical blend, no more one-flat-color-at-a-time
+											local g = bo:FindFirstChild("PvBoxGrad51")
+											if not g then
+												g = library:create("UIGradient", { Name = "PvBoxGrad51", Parent = bo, Rotation = 90 })
+											end
+											-- the stroke rides a WHITE base so the gradient's own
+											-- colors render true (a UIGradient multiplies over it)
+											bo.Color = rgb(255, 255, 255)
+											local _c1b = flag_color("esp_box_color")
+											local _c2b = flag_color("esp_box_grad_a")
+											local _c3b = flag_color("esp_box_grad_b")
+											local _q51b = math.floor(gPh * 12 + 0.5) / 12
+											local _st51b = cfg._pvBox51
+											if not _st51b then _st51b = {} cfg._pvBox51 = _st51b end
+											if not _st51b.q or _st51b.q ~= _q51b or _st51b.c1 ~= _c1b or _st51b.c2 ~= _c2b or _st51b.c3 ~= _c3b then
+												_st51b.q = _q51b _st51b.c1 = _c1b _st51b.c2 = _c2b _st51b.c3 = _c3b
+												local _x51b = _q51b % 1
+												g.Color = ColorSequence.new({
+													ColorSequenceKeypoint.new(0.0000, cyc49(_c1b, _c2b, _c3b, _x51b)),
+													ColorSequenceKeypoint.new(0.1250, cyc49(_c1b, _c2b, _c3b, _x51b + 1/8)),
+													ColorSequenceKeypoint.new(0.2500, cyc49(_c1b, _c2b, _c3b, _x51b + 2/8)),
+													ColorSequenceKeypoint.new(0.3750, cyc49(_c1b, _c2b, _c3b, _x51b + 3/8)),
+													ColorSequenceKeypoint.new(0.5000, cyc49(_c1b, _c2b, _c3b, _x51b + 4/8)),
+													ColorSequenceKeypoint.new(0.6250, cyc49(_c1b, _c2b, _c3b, _x51b + 5/8)),
+													ColorSequenceKeypoint.new(0.7500, cyc49(_c1b, _c2b, _c3b, _x51b + 6/8)),
+													ColorSequenceKeypoint.new(0.8750, cyc49(_c1b, _c2b, _c3b, _x51b + 7/8)),
+													ColorSequenceKeypoint.new(1.0000, cyc49(_c1b, _c2b, _c3b, _x51b + 1)),
+												})
+											end
+											if not g.Enabled then g.Enabled = true end
+										elseif bo then
+												local g = bo:FindFirstChild("PvBoxGrad51")
+												if g and g.Enabled then g.Enabled = false end
 										end
 									end
-								elseif not cornerOn then
-									local bo = cfg.objects["box_outline"]
-									if bo and hasGrad("box") then
-										bo.Color = cyc49(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), gPh)
-									end
-								end
 						end
 					end
 				end)
@@ -4460,47 +4654,57 @@ end)
 					
 						if objects[ "healthbar_gradient" ] then
 							-- r50: the healthbar rides the traveling 3-color cycle while it is
-							-- picked in the gradient dropdown ("add healthbar to gradient") -
-							-- the two gradient pickers + High HP are its 3 colors, sliding
-							-- along the bar at 12 steps/s. otherwise the static high/mid/low
-							-- sequence stands exactly as before
+							-- picked in the gradient dropdown ("add healthbar to gradient").
+							-- r51: the trio is the bar's OWN trio now ("for healthbar remopve
+							-- the colorpickers u added, i meant to add the healthbar to the
+							-- gradient dropdown as an option") - High HP / Mid HP / Low HP,
+							-- sliding along the bar at 12 steps/s. otherwise the static
+							-- high/mid/low sequence stands exactly as before
 							local _hbOn50 = false
-								if flags["esp_gradient_on"] ~= false then
-									local _ge50 = flags["ESP_GRADIENT_ELEMENTS"]
-									if type(_ge50) == "table" then
-										for _, _gv50 in ipairs(_ge50) do
-											if string.lower(tostring(_gv50)) == "health bar" then _hbOn50 = true break end
-										end
+							if flags["esp_gradient_on"] ~= false then
+								local _ge50 = flags["ESP_GRADIENT_ELEMENTS"]
+								if type(_ge50) == "table" then
+									for _, _gv50 in ipairs(_ge50) do
+										if string.lower(tostring(_gv50)) == "health bar" then _hbOn50 = true break end
 									end
 								end
-								if _hbOn50 then
-									local _h1 = (st and typeof(st.HealthHigh) == "Color3" and st.HealthHigh) or highC
-									local _h2 = (st and typeof(st.HealthGradientA) == "Color3" and st.HealthGradientA) or _h1
-									local _h3 = (st and typeof(st.HealthGradientB) == "Color3" and st.HealthGradientB) or _h2
-									local _q50 = math.floor(os.clock() * (tonumber(flags["esp_gradient_speed"]) or (st and st.esp_gradient_speed) or 1) * 12 + 0.5) / 12
-									local _x50 = _q50 % 1
-									local function _cyc50(a, b, c, x)
-										x = (x % 1 + 1) % 1
-										local seg = x * 3
-										local i = math.floor(seg) % 3
-										local f = seg - math.floor(seg)
-										local p, qq = a, b
-										if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
-										return p:Lerp(qq, f)
-										end
-									objects[ "healthbar_gradient" ].Color = ColorSequence.new({
-										ColorSequenceKeypoint.new(0, _cyc50(_h1, _h2, _h3, _x50)),
-										ColorSequenceKeypoint.new(0.3333, _cyc50(_h1, _h2, _h3, _x50 + 1/3)),
-										ColorSequenceKeypoint.new(0.6667, _cyc50(_h1, _h2, _h3, _x50 + 2/3)),
-										ColorSequenceKeypoint.new(1, _cyc50(_h1, _h2, _h3, _x50 + 1)),
-									})
-								else
-									objects[ "healthbar_gradient" ].Color = ColorSequence.new({
-										ColorSequenceKeypoint.new(0, highC),
-										ColorSequenceKeypoint.new(0.5, midC),
-										ColorSequenceKeypoint.new(1, lowC),
-									})
+							end
+							if _hbOn50 then
+								local _h1 = (st and typeof(st.HealthHigh) == "Color3" and st.HealthHigh) or highC
+								local _h2 = (st and typeof(st.HealthMid) == "Color3" and st.HealthMid) or midC
+								local _h3 = (st and typeof(st.HealthLow) == "Color3" and st.HealthLow) or lowC
+								local _q50 = math.floor(os.clock() * (tonumber(flags["esp_gradient_speed"]) or (st and st.esp_gradient_speed) or 1) * 12 + 0.5) / 12
+								local _x50 = _q50 % 1
+								local function _cyc50(a, b, c, x)
+									x = (x % 1 + 1) % 1
+									local seg = x * 3
+									local i = math.floor(seg) % 3
+									local f = seg - math.floor(seg)
+									local p, qq = a, b
+									if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
+									return p:Lerp(qq, f)
 								end
+								-- r51: 9 keypoints - the 4-keypoint cycle showed its knees (the
+								-- 3 color legs' junctions) as "connection points" on the bar; the
+								-- doubled resolution is one smooth blend
+								objects[ "healthbar_gradient" ].Color = ColorSequence.new({
+									ColorSequenceKeypoint.new(0.0000, _cyc50(_h1, _h2, _h3, _x50)),
+									ColorSequenceKeypoint.new(0.1250, _cyc50(_h1, _h2, _h3, _x50 + 1/8)),
+									ColorSequenceKeypoint.new(0.2500, _cyc50(_h1, _h2, _h3, _x50 + 2/8)),
+									ColorSequenceKeypoint.new(0.3750, _cyc50(_h1, _h2, _h3, _x50 + 3/8)),
+									ColorSequenceKeypoint.new(0.5000, _cyc50(_h1, _h2, _h3, _x50 + 4/8)),
+									ColorSequenceKeypoint.new(0.6250, _cyc50(_h1, _h2, _h3, _x50 + 5/8)),
+									ColorSequenceKeypoint.new(0.7500, _cyc50(_h1, _h2, _h3, _x50 + 6/8)),
+									ColorSequenceKeypoint.new(0.8750, _cyc50(_h1, _h2, _h3, _x50 + 7/8)),
+									ColorSequenceKeypoint.new(1.0000, _cyc50(_h1, _h2, _h3, _x50 + 1)),
+								})
+							else
+								objects[ "healthbar_gradient" ].Color = ColorSequence.new({
+									ColorSequenceKeypoint.new(0, highC),
+									ColorSequenceKeypoint.new(0.5, midC),
+									ColorSequenceKeypoint.new(1, lowC),
+								})
+							end
 								objects[ "healthbar_gradient" ].Rotation = 90
 						end
 					
