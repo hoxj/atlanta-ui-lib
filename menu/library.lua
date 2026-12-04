@@ -3835,262 +3835,196 @@ end)
 						-- holder's own AbsolutePosition (the old block fed screen coords in
 						-- as holder-local offsets - the rings sat way off), strength =
 						-- EXPANSION, and the strips never touch the element area (no fill)
-						do
-							local glowElems = flags["ESP_GLOW_ELEMENTS"] or {}
-							if type(glowElems) == "string" then glowElems = {glowElems} end
-							local function hasGlow(elem)
-								-- r50: the glow master toggle gates the whole preview glow pass
-								-- (off = nothing glows, whatever the dropdown still has picked)
-								if flags["esp_glow_on"] == false then return false end
-								for _, v in ipairs(glowElems) do if string.lower(tostring(v)) == elem then return true end end
-								return false
-							end
-							local function pvExp49()
-								local s = tonumber(flags["esp_glow_strength"]) or 5
-								return math.floor(math.clamp(4 + s * 1.6, 5, 20) + 0.5)
-							end
-							local function pvRing(name)
-								local r = cfg.objects["pvglow_" .. name]
-								if not r or not r[1] or not r[1].Parent or r[1].Parent ~= cfg.objects["holder"] then
-									for i = 1, 4 do if r and r[i] then pcall(function() r[i]:Destroy() end) end end
-										local defs = {
-											-- r50: PURE BAND REGIONS - the full edge bands carried the corner
-											-- ramp squares at both ends, and stretched along a side those
-											-- read as gaps near the element corners (the same white-color
-											-- gaps the live esp glow had). the INTERIOR band region between
-											-- the corner squares is a pure one-axis ramp, uniform along its
-											-- whole length - stretched to any size it stays a clean halo
-											{ Vector2.new(21, 0), Vector2.new(58, 21) },
-											{ Vector2.new(21, 79), Vector2.new(58, 21) },
-											{ Vector2.new(0, 21), Vector2.new(21, 58) },
-											{ Vector2.new(79, 21), Vector2.new(21, 58) },
-										}
-									r = {}
-									for i = 1, 4 do
-										local g = library:create("ImageLabel", {
-											Name = "",
-											BackgroundTransparency = 1,
-											Image = "rbxassetid://18245826428",
-											ScaleType = Enum.ScaleType.Stretch,
-											ImageRectOffset = defs[i][1],
-											ImageRectSize = defs[i][2],
-											ZIndex = 0,
-											Visible = false
-										})
-										g.Parent = cfg.objects["holder"]
-										r[i] = g
-									end
-									cfg.objects["pvglow_" .. name] = r
-								end
-								return r
-							end
-							local function glowOff(name)
-								local r = cfg.objects["pvglow_" .. name]
-								if r then
-									for i = 1, 4 do if r[i] and r[i].Visible then r[i].Visible = false end end
-								end
-							end
-							local function ringSet(r, x, y, w, h, exp, col)
-								if not r or not r[1] then return end
-								local e2 = exp * 2
-								r[1].Position = UDim2.new(0, x - exp, 0, y - exp)
-								r[1].Size = UDim2.new(0, w + e2, 0, exp)
-								r[2].Position = UDim2.new(0, x - exp, 0, y + h)
-								r[2].Size = UDim2.new(0, w + e2, 0, exp)
-								r[3].Position = UDim2.new(0, x - exp, 0, y)
-								r[3].Size = UDim2.new(0, exp, 0, h)
-								r[4].Position = UDim2.new(0, x + w, 0, y)
-								r[4].Size = UDim2.new(0, exp, 0, h)
-								for i = 1, 4 do
-									if col then r[i].ImageColor3 = col end
-									r[i].ImageTransparency = 0.5
-									r[i].Visible = true
-								end
-							end
-							-- r51: THE 9-SLICE GLOW ("check how this script uses glow and apply
-							-- it") - the reference esp's BoxGlow: ONE ImageLabel with the glow
-							-- image 9-sliced (SliceCenter 21,21 -> 79,79) wrapped around the
-							-- element, so the halo hugs its outline as ONE continuous soft
-							-- frame - real corner falloffs, no strip junctions, nothing over
-							-- the element. the strips stay for the text rings; the strength
-							-- slider drives the halo's opacity (a soft falloff reads wider the
-							-- more opaque it gets)
-							local function pvSlice(name)
-								local img = cfg.objects["pvsl_" .. name]
-								if not img or not img.Parent or img.Parent ~= cfg.objects["holder"] then
-									if img then pcall(function() img:Destroy() end) end
-									-- r52: the reference esp's own glow asset (the same image the live
-									-- glow slices wear now) - a BORDER-ONLY halo whose center is fully
-									-- transparent, so the 9-slice's center over a preview element
-									-- contributes nothing (the old image's center alpha is what tinted
-									-- the elements through the layering)
-									img = library:create("ImageLabel", {
-										Name = "",
-										BackgroundTransparency = 1,
-										Image = "rbxassetid://110204605000367",
-										ScaleType = Enum.ScaleType.Slice,
-										SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
-										ResampleMode = Enum.ResamplerMode.Pixelated,
-										ZIndex = 0,
-										Visible = false
-									})
-									img.Parent = cfg.objects["holder"]
-									cfg.objects["pvsl_" .. name] = img
-								end
-								return img
-							end
-							local function pvSliceSet(img, x, y, w, h, col)
-								if not img then return end
-								img.Position = UDim2.new(0, x - 21, 0, y - 21)
-								img.Size = UDim2.new(0, w + 42, 0, h + 42)
-								if col then img.ImageColor3 = col end
-								local _s51 = tonumber(flags["esp_glow_strength"]) or 5
-								img.ImageTransparency = math.clamp(0.85 - _s51 * 0.07, 0.05, 0.8)
-								img.Visible = true
-							end
-							local function pvSliceOff(name)
-								local img = cfg.objects["pvsl_" .. name]
-								if img and img.Visible then img.Visible = false end
-							end
-							-- the traveling tint helper (the same 3-color cycle math the
-							-- gradient block below wears) + the gradient-family gate
-							local function _cyc51(a, b, c, x)
-								x = (x % 1 + 1) % 1
-								local seg = x * 3
-								local i = math.floor(seg) % 3
-								local f = seg - math.floor(seg)
-								local p, qq = a, b
-								if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
-								return p:Lerp(qq, f)
-							end
-							local function _gOn51(elem)
-								if flags["esp_gradient_on"] == false then return false end
-								for _, v in ipairs(flags["ESP_GRADIENT_ELEMENTS"] or {}) do
-									if string.lower(tostring(v)) == elem then return true end
-								end
-								return false
-							end
-							local _sp51 = tonumber(flags["esp_gradient_speed"]) or 1
-							local _stg51 = get_settings and get_settings()
-							if _stg51 and tonumber(_stg51.esp_gradient_speed) then
-								_sp51 = tonumber(_stg51.esp_gradient_speed)
-							end
-							local _gph51 = os.clock() * _sp51
-							-- an element's bounds converted HOLDER-LOCAL (its live Absolute
-							-- bounds minus the holder's own AbsolutePosition)
-							local _hAbs = cfg.objects["holder"].AbsolutePosition
-								local function elemBounds(key)
-									local o = cfg.objects[key]
-									if not o or not o.Parent then return nil end
-									local ap, as = o.AbsolutePosition, o.AbsoluteSize
-									-- r50: TEXT elements - the ring hugs the TEXT's own bounds
-									-- (TextBounds + the label's own alignment), never the label's
-									-- full-width frame box ("the glow recreates itself to be on the
-									-- outline of the text")
-									if o:IsA("TextLabel") then
-										local tb = o.TextBounds
-										if tb and tb.X >= 1 and tb.Y >= 1 then
-											local ox = 0
-											if o.TextXAlignment == Enum.TextXAlignment.Left then ox = 0
-											elseif o.TextXAlignment == Enum.TextXAlignment.Right then ox = as.X - tb.X
-											else ox = (as.X - tb.X) * 0.5 end
-											local oy = (as.Y - tb.Y) * 0.5
-											return ap.X - _hAbs.X + ox, ap.Y - _hAbs.Y + oy, tb.X, tb.Y
-										end
-									end
-									return ap.X - _hAbs.X, ap.Y - _hAbs.Y, as.X, as.Y
-								end
-							local _pe49 = pvExp49()
-							local function syncRing(key, set, col)
-								if hasGlow(set) then
-									local bx, by, bw, bh = elemBounds(key)
-									if bx then
-										ringSet(pvRing(set), bx, by, bw, bh, _pe49, col)
-										return
-									end
-								end
-								glowOff(set)
-							end
-							-- the box ring rides the HOLDER's own bounds. r51: THE 9-SLICE -
-							-- the reference esp's BoxGlow: one 9-sliced image hugging the
-							-- outline as a continuous halo, tinted with the box's base color -
-							-- or the traveling cycle ONLY while the gradient family is on for
-							-- the box ("turning on glow while gradient toggle is off the
-							-- gradient function runs nuntheless" - fixed here: glow on +
-							-- gradient off = the plain base color halo). corner mode = a mini
-							-- slice per corner segment ("for corner boxes make sure the glow is
-							-- only at the corner boxes")
-							local _bt51 = flag_color("esp_box_color")
-							if _gOn51("box") or _gOn51("corner boxes") then
-								_bt51 = _cyc51(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), _gph51)
-							end
-							if hasGlow("box") or hasGlow("corner boxes") then
-								if cornerOn then
-									for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
-										local _seg51 = cfg.objects[_nm51]
-										if _seg51 and _seg51.Main and _seg51.Main.Visible then
-											pvSliceSet(pvSlice("cb" .. _nm51), _seg51.Main.Position.X.Offset, _seg51.Main.Position.Y.Offset, _seg51.Main.Size.X.Offset, _seg51.Main.Size.Y.Offset, _bt51)
-										else
-											pvSliceOff("cb" .. _nm51)
-										end
-									end
-									pvSliceOff("box")
-								else
-									local hw = cfg.objects["holder"].AbsoluteSize
-									pvSliceSet(pvSlice("box"), 0, 0, hw.X, hw.Y, _bt51)
-									for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
-										pvSliceOff("cb" .. _nm51)
-									end
-								end
-							else
-								pvSliceOff("box")
-								for _, _nm51 in ipairs({"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}) do
-									pvSliceOff("cb" .. _nm51)
-								end
-							end
-							-- the healthbar ring = the 9-slice; the bar's own gradient rides it
-							-- ONLY while the gradient family is on for the health bar (glow on +
-							-- gradient off = the plain bar-top colored halo), never covering the
-							-- bar itself
-							if hasGlow("health bar") and cfg.objects["healthbar_holder"] and cfg.objects["healthbar_holder"].Visible then
-								local bx, by, bw, bh = elemBounds("healthbar_holder")
-								if bx then
-									local img = pvSlice("health bar")
-									local _hbc51 = rgb(255, 255, 255)
-									local hbGrad = cfg.objects["healthbar_gradient"]
-									local g2 = img:FindFirstChild("PvGlowGrad51")
-									if _gOn51("health bar") then
-										if not g2 then
-											g2 = library:create("UIGradient", { Parent = img, Rotation = 90, Name = "PvGlowGrad51" })
-										end
-										if g2 and hbGrad and g2.Color ~= hbGrad.Color then g2.Color = hbGrad.Color end
-										if g2 and not g2.Enabled then g2.Enabled = true end
-									else
-										local _kp51 = hbGrad and hbGrad.Color and hbGrad.Color.Keypoints
-										_hbc51 = (_kp51 and _kp51[1] and _kp51[1].Value) or rgb(255, 255, 255)
-										if g2 and g2.Enabled then g2.Enabled = false end
-								end
-									pvSliceSet(img, bx, by, bw, bh, _hbc51)
-								end
-							else
-								pvSliceOff("health bar")
-							end
-							-- r51: the ammo bar ring = the 9-slice at its own bounds
-							if hasGlow("ammo bar") and cfg.objects["ammobar_holder"] and cfg.objects["ammobar_holder"].Visible then
-								local bx, by, bw, bh = elemBounds("ammobar_holder")
-								if bx then
-									pvSliceSet(pvSlice("ab"), bx, by, bw, bh, flag_color("esp_ammo_bar_color"))
-								end
-							else
-								pvSliceOff("ab")
-							end
-							syncRing("name", "name", flag_color("esp_name_color"))
-							syncRing("distance", "distance", flag_color("esp_distance_color"))
-							syncRing("weapon", "tool", flag_color("esp_weapon_color"))
-							syncRing("ammo_text", "ammo text", flag_color("esp_ammo_text_color"))
-							syncRing("health_text", "health text", flag_color("esp_healthtext_color"))
-							syncRing("flag", "flags", flag_color("esp_flag_innocent"))
-						end
+	do
+		local glowElems = flags["ESP_GLOW_ELEMENTS"] or {}
+		if type(glowElems) == "string" then glowElems = {glowElems} end
+		local function hasGlow(elem)
+			-- the glow master toggle gates the whole preview glow pass
+			if flags["esp_glow_on"] == false then return false end
+			for _, v in ipairs(glowElems) do if string.lower(tostring(v)) == elem then return true end end
+			return false
+		end
+		-- r53: THE PREVIEW GLOW, REBUILT ("for the glow in esp preview its
+		-- still nowhere to be seen"). ONE 9-sliced border-only halo per
+		-- element - the SAME image, the SAME SliceCenter and the SAME
+		-- strength/opacity math the live esp wears - parented DIRECTLY to
+		-- the VIEWPORTFRAME itself at ZIndex 0: behind the holder and every
+		-- element row, over the 3D body, never over an element. the old
+		-- block built its slices INSIDE the moving holder (one layout frame
+		-- stale against the element rows) and ran the text rings off a
+		-- different strip image - both retired with this rewrite. every
+		-- element - the box, each corner segment, the bars, each text -
+		-- hugs its own live bounds translated viewport-local
+		local _vp53 = items.viewportframe
+		-- the old strip/slice slots from earlier rounds are swept every
+		-- frame so no stale halo can linger over the preview
+		for _k53 in next, cfg.objects do
+			if type(_k53) == "string" and (_k53:sub(1, 6) == "pvglow" or _k53:sub(1, 5) == "pvsl_") then
+				local _o53 = cfg.objects[_k53]
+				if typeof(_o53) == "Instance" then pcall(function() _o53:Destroy() end) end
+				cfg.objects[_k53] = nil
+			end
+		end
+		local function pvSlice53(name)
+			local img = cfg.objects["pv53_" .. name]
+			if not img or not img.Parent or img.Parent ~= _vp53 then
+				if img then pcall(function() img:Destroy() end) end
+				img = library:create("ImageLabel", {
+					Name = "",
+					BackgroundTransparency = 1,
+					Image = "rbxassetid://110204605000367",
+					ScaleType = Enum.ScaleType.Slice,
+					SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)),
+					ResampleMode = Enum.ResamplerMode.Pixelated,
+					ZIndex = 0,
+					Visible = false
+				})
+				img.Parent = _vp53
+				cfg.objects["pv53_" .. name] = img
+			end
+			return img
+		end
+		local function pvOff53(name)
+			local img = cfg.objects["pv53_" .. name]
+			if img and img.Visible then img.Visible = false end
+		end
+		local function pvSet53(img, x, y, w, h, col, tr)
+			if not img then return end
+			img.Position = UDim2.new(0, x - 21, 0, y - 21)
+			img.Size = UDim2.new(0, w + 42, 0, h + 42)
+			if col then img.ImageColor3 = col end
+			local _t53 = (typeof(tr) == "number") and tr
+				or math.clamp(0.85 - (tonumber(flags["esp_glow_strength"]) or 5) * 0.07, 0.05, 0.8)
+			if img.ImageTransparency ~= _t53 then img.ImageTransparency = _t53 end
+			if not img.Visible then img.Visible = true end
+		end
+		-- the traveling tint helper (the same 3-color cycle math the
+		-- gradient block wears) + the gradient-family gate for the box tint
+		local function _cyc51(a, b, c, x)
+			x = (x % 1 + 1) % 1
+			local seg = x * 3
+			local i = math.floor(seg) % 3
+			local f = seg - math.floor(seg)
+			local p, qq = a, b
+			if i == 1 then p, qq = b, c elseif i == 2 then p, qq = c, a end
+			return p:Lerp(qq, f)
+		end
+		local function _gOn51(elem)
+			if flags["esp_gradient_on"] == false then return false end
+			for _, v in ipairs(flags["ESP_GRADIENT_ELEMENTS"] or {}) do
+				if string.lower(tostring(v)) == elem then return true end
+			end
+			return false
+		end
+		local _sp51 = tonumber(flags["esp_gradient_speed"]) or 1
+		local _stg51 = get_settings and get_settings()
+		if _stg51 and tonumber(_stg51.esp_gradient_speed) then
+			_sp51 = tonumber(_stg51.esp_gradient_speed)
+		end
+		local _gph51 = os.clock() * _sp51
+		-- element bounds in VIEWPORT-LOCAL space (absolute minus the
+		-- viewportframe's own origin); text elements hug the TEXT's own
+		-- bounds exactly like the live label glow does
+		local _vAbs53 = _vp53.AbsolutePosition
+		local function boundsOf53(o, hugText)
+			if not o or not o.Parent then return nil end
+			local ap, as = o.AbsolutePosition, o.AbsoluteSize
+			if hugText and o:IsA("TextLabel") then
+				local tb = o.TextBounds
+				if tb and tb.X >= 1 and tb.Y >= 1 then
+					local ox = 0
+					if o.TextXAlignment == Enum.TextXAlignment.Left then ox = 0
+					elseif o.TextXAlignment == Enum.TextXAlignment.Right then ox = as.X - tb.X
+					else ox = (as.X - tb.X) * 0.5 end
+					local oy = (as.Y - tb.Y) * 0.5
+					return (ap.X - _vAbs53.X) + ox, (ap.Y - _vAbs53.Y) + oy, tb.X, tb.Y
+				end
+			end
+			return ap.X - _vAbs53.X, ap.Y - _vAbs53.Y, as.X, as.Y
+		end
+		local function elemBounds53(key, hugText)
+			return boundsOf53(cfg.objects[key], hugText)
+		end
+		-- the box ring tint: the base box color, or the traveling cycle
+		-- while the gradient family has the box picked (glow on + gradient
+		-- off = the plain base color halo, the same rule as the live esp)
+		local _bt51 = flag_color("esp_box_color")
+		if _gOn51("box") or _gOn51("corner boxes") then
+			_bt51 = _cyc51(flag_color("esp_box_color"), flag_color("esp_box_grad_a"), flag_color("esp_box_grad_b"), _gph51)
+		end
+		-- the corner segments run a DIMMER halo - 8 mini border rings read
+		-- brighter than the one big ring (the same +0.2 the live esp got in
+		-- r53, kept in lockstep here)
+		local _trDim53 = math.min(math.clamp(0.85 - (tonumber(flags["esp_glow_strength"]) or 5) * 0.07, 0.05, 0.8) + 0.2, 0.85)
+		local _cbNames53 = {"LeftTop", "LeftSide", "RightTop", "RightSide", "BottomLeft", "BottomDown", "BottomRightSide", "BottomRightDown"}
+		if hasGlow("box") or hasGlow("corner boxes") then
+			if cornerOn then
+				for _, _nm51 in ipairs(_cbNames53) do
+					local _seg51 = cfg.objects[_nm51]
+					if _seg51 and _seg51.Main and _seg51.Main.Visible then
+						local bx, by, bw, bh = boundsOf53(_seg51.Main, false)
+						if bx then pvSet53(pvSlice53("cb" .. _nm51), bx, by, bw, bh, _bt51, _trDim53) end
+					else
+						pvOff53("cb" .. _nm51)
+					end
+				end
+				pvOff53("box")
+			else
+				local bx, by, bw, bh = elemBounds53("holder", false)
+				if bx then pvSet53(pvSlice53("box"), bx, by, bw, bh, _bt51) end
+				for _, _nm51 in ipairs(_cbNames53) do pvOff53("cb" .. _nm51) end
+			end
+		else
+			pvOff53("box")
+			for _, _nm51 in ipairs(_cbNames53) do pvOff53("cb" .. _nm51) end
+		end
+		-- the healthbar ring: the 9-slice at the bar's own bounds, and the
+		-- halo mirrors the bar's OWN live gradient ALWAYS (r53 parity with
+		-- the live fix - "selecting healthbar [in glow] without selecting
+		-- healthbar in gradient doesnt show the gradient of the healthbar"
+		-- is fixed on both sides now)
+		if hasGlow("health bar") and cfg.objects["healthbar_holder"] and cfg.objects["healthbar_holder"].Visible then
+			local bx, by, bw, bh = elemBounds53("healthbar_holder", false)
+			if bx then
+				local img = pvSlice53("health bar")
+				local hbGrad = cfg.objects["healthbar_gradient"]
+				local g2 = img:FindFirstChild("PvGlowGrad53")
+				if not g2 then
+					g2 = library:create("UIGradient", { Parent = img, Rotation = 90, Name = "PvGlowGrad53" })
+				end
+				if g2 and hbGrad and g2.Color ~= hbGrad.Color then g2.Color = hbGrad.Color end
+				if g2 and not g2.Enabled then g2.Enabled = true end
+				pvSet53(img, bx, by, bw, bh, rgb(255, 255, 255))
+			end
+		else
+			pvOff53("health bar")
+		end
+		-- the ammo bar ring at its own bounds
+		if hasGlow("ammo bar") and cfg.objects["ammobar_holder"] and cfg.objects["ammobar_holder"].Visible then
+			local bx, by, bw, bh = elemBounds53("ammobar_holder", false)
+			if bx then pvSet53(pvSlice53("ab"), bx, by, bw, bh, flag_color("esp_ammo_bar_color")) end
+		else
+			pvOff53("ab")
+		end
+		-- the text rings: one slice per label, hugging the TEXT's own
+		-- bounds (the same text-bounds hug the live label glow does)
+		local function syncSlice53(key, set, col)
+			if hasGlow(set) then
+				local bx, by, bw, bh = elemBounds53(key, true)
+				if bx then
+					pvSet53(pvSlice53(set), bx, by, bw, bh, col)
+					return
+				end
+			end
+			pvOff53(set)
+		end
+		syncSlice53("name", "name", flag_color("esp_name_color"))
+		syncSlice53("distance", "distance", flag_color("esp_distance_color"))
+		syncSlice53("weapon", "tool", flag_color("esp_weapon_color"))
+		syncSlice53("ammo_text", "ammo text", flag_color("esp_ammo_text_color"))
+		syncSlice53("health_text", "health text", flag_color("esp_healthtext_color"))
+		syncSlice53("flag", "flags", flag_color("esp_flag_innocent"))
+	end
 						-- r49: THE PREVIEW GRADIENTS - the same methods the live ESP
 						-- wears: the text labels ride the traveling 3-color blend
 						-- (and their base color is re-pinned to the base flag color so
@@ -4116,7 +4050,13 @@ end)
 								if _stG50 and tonumber(_stG50.esp_gradient_speed) then
 									gSpeed = tonumber(_stG50.esp_gradient_speed)
 								end
-								local gPh = os.clock() * gSpeed
+local _gs53 = _stG50 and _stG50.esp_gradient_style
+local _gStyle53 = (_gs53 == "Vertical" or _gs53 == "Diagonal" or _gs53 == "Reversed") and _gs53 or "Gradient"
+local _gRot53 = (_gStyle53 == "Vertical" and 90) or (_gStyle53 == "Diagonal" and 45) or nil
+local _gPh53 = os.clock() * gSpeed
+local _gPhD53 = (_gStyle53 == "Reversed") and (-_gPh53) or _gPh53
+local gPh = _gPhD53
+local _gq53 = math.floor(_gPhD53 * 12 + 0.5) / 12
 							local function cyc49(c1, c2, c3, x)
 								x = (x % 1 + 1) % 1
 								local seg = x * 3
@@ -4132,9 +4072,13 @@ end)
 									if lbl.TextColor3 ~= base then lbl.TextColor3 = base end
 									local g = lbl:FindFirstChild("PvGrad49")
 									if not g then
-										g = library:create("UIGradient", { Parent = lbl, Rotation = 0, Name = "PvGrad49" })
-									end
-												local q = math.floor(gPh * 12 + 0.5) / 12
+g = library:create("UIGradient", { Parent = lbl, Rotation = 0, Name = "PvGrad49" })
+end
+-- r53: the label gradient rides the SHARED rotation (Vertical / Diagonal
+-- pin the text gradient like the live esp does)
+local _rotL53 = _gRot53 or 0
+if g.Rotation ~= _rotL53 then g.Rotation = _rotL53 end
+local q = math.floor(gPh * 12 + 0.5) / 12
 												-- r50: the change-guard state rides the cfg TABLE now - writing
 												-- a custom field on an INSTANCE throws ("_pvGradQ is not a valid
 												-- member of TextLabel" - that error killed this whole gradient
@@ -4192,7 +4136,11 @@ end)
 													ColorSequenceKeypoint.new(0.8750, cyc49(_b1, _b2, _b3, _x50 + 7/8)),
 													ColorSequenceKeypoint.new(1.0000, cyc49(_b1, _b2, _b3, _x50 + 1)),
 												})
-										bg.Rotation = (gPh * 360) % 360
+-- r53: the fill's axis is FIXED like the live one (the rotating sweep is
+-- what shifted the colors out of the box and back in) - its natural
+-- vertical, 45 while Diagonal is picked, and only the 3 colors travel
+-- INSIDE the box
+bg.Rotation = _gRot53 or 90
 									elseif bg then
 										bg.Rotation = -270
 									end
@@ -4231,7 +4179,7 @@ end)
 											-- endpoint colors are SHARED between neighbors, so the whole
 											-- ring reads as one continuous piecewise gradient (the colors
 											-- keep sliding around it, 12 steps/s, one constant speed)
-											local _q51 = math.floor(gPh * 12 + 0.5) / 12
+local _q51 = _gq53
 											local _st51 = cfg._pvSeg51
 											if not _st51 then _st51 = {} cfg._pvSeg51 = _st51 end
 											for _, name in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
@@ -4245,10 +4193,13 @@ end)
 													local _hz51 = _w51 > _h51
 													local _len51 = _hz51 and _w51 or _h51
 													_main51.BackgroundColor3 = rgb(255, 255, 255)
-													local g = _main51:FindFirstChild("PvSegGrad")
-													if not g then
-														g = library:create("UIGradient", { Name = "PvSegGrad", Rotation = _hz51 and 0 or 90, Parent = _main51 })
-													end
+local g = _main51:FindFirstChild("PvSegGrad")
+if not g then
+g = library:create("UIGradient", { Name = "PvSegGrad", Rotation = _hz51 and 0 or 90, Parent = _main51 })
+end
+-- r53: the shared rotation lands on the corner segments too
+local _rotS53 = _gRot53 or (_hz51 and 0 or 90)
+if g.Rotation ~= _rotS53 then g.Rotation = _rotS53 end
 													local _r51 = _st51[name]
 													if not _r51 or _r51.q ~= _q51 or _r51.w ~= _cw51 or _r51.h ~= _chh51 or _r51.c1 ~= c1 or _r51.c2 ~= c2 or _r51.c3 ~= c3 then
 														_st51[name] = { q = _q51, w = _cw51, h = _chh51, c1 = c1, c2 = c2, c3 = c3 }
@@ -4271,46 +4222,114 @@ end)
 														if g and g.Enabled then g.Enabled = false end
 													end
 											end
-									elseif not cornerOn then
-										local bo = cfg.objects["box_outline"]
-										if bo and hasGrad("box") then
-											-- r51: the box stroke carries a REAL UIGradient now (the
-											-- reference esp's BoxOutlineGradient - a UIGradient parented
-											-- to the UIStroke): the traveling cycle rides it as one
-											-- smooth vertical blend, no more one-flat-color-at-a-time
-											local g = bo:FindFirstChild("PvBoxGrad51")
-											if not g then
-												g = library:create("UIGradient", { Name = "PvBoxGrad51", Parent = bo, Rotation = 90 })
-											end
-											-- the stroke rides a WHITE base so the gradient's own
-											-- colors render true (a UIGradient multiplies over it)
-											bo.Color = rgb(255, 255, 255)
-											local _c1b = flag_color("esp_box_color")
-											local _c2b = flag_color("esp_box_grad_a")
-											local _c3b = flag_color("esp_box_grad_b")
-											local _q51b = math.floor(gPh * 12 + 0.5) / 12
-											local _st51b = cfg._pvBox51
-											if not _st51b then _st51b = {} cfg._pvBox51 = _st51b end
-											if not _st51b.q or _st51b.q ~= _q51b or _st51b.c1 ~= _c1b or _st51b.c2 ~= _c2b or _st51b.c3 ~= _c3b then
-												_st51b.q = _q51b _st51b.c1 = _c1b _st51b.c2 = _c2b _st51b.c3 = _c3b
-												local _x51b = _q51b % 1
-												g.Color = ColorSequence.new({
-													ColorSequenceKeypoint.new(0.0000, cyc49(_c1b, _c2b, _c3b, _x51b)),
-													ColorSequenceKeypoint.new(0.1250, cyc49(_c1b, _c2b, _c3b, _x51b + 1/8)),
-													ColorSequenceKeypoint.new(0.2500, cyc49(_c1b, _c2b, _c3b, _x51b + 2/8)),
-													ColorSequenceKeypoint.new(0.3750, cyc49(_c1b, _c2b, _c3b, _x51b + 3/8)),
-													ColorSequenceKeypoint.new(0.5000, cyc49(_c1b, _c2b, _c3b, _x51b + 4/8)),
-													ColorSequenceKeypoint.new(0.6250, cyc49(_c1b, _c2b, _c3b, _x51b + 5/8)),
-													ColorSequenceKeypoint.new(0.7500, cyc49(_c1b, _c2b, _c3b, _x51b + 6/8)),
-													ColorSequenceKeypoint.new(0.8750, cyc49(_c1b, _c2b, _c3b, _x51b + 7/8)),
-													ColorSequenceKeypoint.new(1.0000, cyc49(_c1b, _c2b, _c3b, _x51b + 1)),
-												})
-											end
-											if not g.Enabled then g.Enabled = true end
-										elseif bo then
-												local g = bo:FindFirstChild("PvBoxGrad51")
-												if g and g.Enabled then g.Enabled = false end
-										end
+elseif not cornerOn then
+local bo = cfg.objects["box_outline"]
+local bc53 = cfg.objects["box_color"]
+if hasGrad("box") and cfg.objects["holder"] then
+-- r53: the STANDARD box ring is the live esp's own construction now - 8
+-- half-side dual-frames (main + outline), each carrying its own gradient
+-- whose endpoints match its neighbors, so the colors slide around the
+-- perimeter as ONE continuous seamless ring exactly like the real esp
+-- draws it. the old single vertical stroke gradient never matched the
+-- live look
+local _cw53 = cfg.objects["holder"].Size.X.Offset
+local _chh53 = cfg.objects["holder"].Size.Y.Offset
+if _cw53 >= 10 and _chh53 >= 10 then
+local c1 = flag_color("esp_box_color")
+local c2 = flag_color("esp_box_grad_a")
+local c3 = flag_color("esp_box_grad_b")
+local _st53 = get_settings and get_settings()
+local t = math.clamp(tonumber(_st53 and _st53.BoxThickness) or 1, 1, 2)
+local hw53 = math.floor(_cw53 / 2)
+local hh53 = math.floor(_chh53 / 2)
+local _cP53 = 2 * (_cw53 + _chh53)
+if _cP53 < 1 then _cP53 = 1 end
+local function _ph53(x, y, horiz)
+local s
+if horiz then
+local m = x
+if y < _chh53 * 0.5 then s = m else s = _cw53 + _chh53 + (_cw53 - m) end
+else
+local m = y
+if x < _cw53 * 0.5 then s = 2 * _cw53 + _chh53 + (_chh53 - m) else s = _cw53 + m end
+end
+return _gPhD53 + s / _cP53
+end
+local _stB53 = cfg._pvBox53r
+if not _stB53 then _stB53 = {} cfg._pvBox53r = _stB53 end
+if _stB53.q ~= _gq53 or _stB53.w ~= _cw53 or _stB53.h ~= _chh53
+or _stB53.c1 ~= c1 or _stB53.c2 ~= c2 or _stB53.c3 ~= c3 or _stB53.rot ~= _gRot53 then
+_stB53.q, _stB53.w, _stB53.h = _gq53, _cw53, _chh53
+_stB53.c1, _stB53.c2, _stB53.c3, _stB53.rot = c1, c2, c3, _gRot53
+local _segSet53 = function(name, x, y, len, horiz)
+local seg = cfg.objects[name]
+if not (seg and seg.Main) then return end
+seg.Main.Position = UDim2.fromOffset(x, y)
+seg.Main.Size = UDim2.fromOffset(horiz and len or t, horiz and t or len)
+seg.Main.BackgroundColor3 = rgb(255, 255, 255)
+seg.Main.Visible = true
+if seg.Outline then
+seg.Outline.Position = UDim2.fromOffset(x - 1, y - 1)
+seg.Outline.Size = UDim2.fromOffset((horiz and len or t) + 2, (horiz and t or len) + 2)
+seg.Outline.BackgroundColor3 = rgb(0, 0, 0)
+seg.Outline.Visible = true
+end
+local g = seg.Main:FindFirstChild("PvSegGrad")
+if not g then
+g = library:create("UIGradient", { Name = "PvSegGrad", Parent = seg.Main })
+end
+local _rotS53 = _gRot53 or (horiz and 0 or 90)
+if g.Rotation ~= _rotS53 then g.Rotation = _rotS53 end
+local _mx53 = horiz and (x + len * 0.5) or x
+local _my53 = horiz and y or (y + len * 0.5)
+local _ex53 = horiz and (x + len) or x
+local _ey53 = horiz and y or (y + len)
+g.Color = ColorSequence.new({
+ColorSequenceKeypoint.new(0, cyc49(c1, c2, c3, _ph53(x, y, horiz))),
+ColorSequenceKeypoint.new(0.5, cyc49(c1, c2, c3, _ph53(_mx53, _my53, horiz))),
+ColorSequenceKeypoint.new(1, cyc49(c1, c2, c3, _ph53(_ex53, _ey53, horiz))),
+})
+if not g.Enabled then g.Enabled = true end
+end
+_segSet53("LeftTop", 0, 0, hw53, true)
+_segSet53("RightTop", hw53, 0, _cw53 - hw53, true)
+_segSet53("RightSide", _cw53 - t, 0, hh53, false)
+_segSet53("BottomRightSide", _cw53 - t, hh53, _chh53 - hh53, false)
+_segSet53("BottomRightDown", hw53, _chh53 - t, _cw53 - hw53, true)
+_segSet53("BottomLeft", 0, _chh53 - t, hw53, true)
+_segSet53("BottomDown", 0, hh53, _chh53 - hh53, false)
+_segSet53("LeftSide", 0, 0, hh53, false)
+else
+-- the guard held the colors this tick: the frames still need to be
+-- visible while the gradient is on
+for _, _nm53 in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+local seg = cfg.objects[_nm53]
+if seg then
+if seg.Main and not seg.Main.Visible then seg.Main.Visible = true end
+if seg.Outline and not seg.Outline.Visible then seg.Outline.Visible = true end
+end
+end
+end
+-- the stroke box stands down under the segment ring (the live
+-- construction retires its stroke trio the same way)
+if bo then bo.Enabled = false end
+if bc53 then bc53.Enabled = false end
+end
+else
+-- no box gradient: the classic stroke box comes back and the half-side
+-- frames hide
+if bo then bo.Enabled = true end
+if bc53 then bc53.Enabled = true end
+for _, _nm53 in ipairs({"LeftTop", "RightTop", "RightSide", "BottomRightSide", "BottomRightDown", "BottomLeft", "BottomDown", "LeftSide"}) do
+local seg = cfg.objects[_nm53]
+if seg then
+if seg.Main and seg.Main.Visible then seg.Main.Visible = false end
+if seg.Outline and seg.Outline.Visible then seg.Outline.Visible = false end
+end
+end
+local _stB53 = cfg._pvBox53r
+if _stB53 then _stB53.q = nil end
+end
 									end
 						end
 					end
@@ -5030,13 +5049,26 @@ end)
 			return "left", base_x, base_y, 1
 		end
 
-		function library:refresh_notifications()  	
-			-- round 13: offsets are counted PER GROUP now (hitkill and normal
-			-- notifs stack independently)
-			local counts = {}
-			for _, notif in next, library.notifications do 
-				local idx = table.find(library.notifications, notif)
-				if idx then
+function library:refresh_notifications()
+-- r53: the array is COMPACTED first - the expiry path nils the slot it
+-- was CREATED at (a captured index), so a long session leaves holes (an
+-- undefined #), and destroyed frames keep riding the iteration + the
+-- per-refresh table.find/tween pass - a slow fps leak under kill-notify
+-- spam. every pass now drops dead entries and re-packs the survivors
+do
+local _live53 = {}
+for _, notif in next, library.notifications do
+if notif and notif.Parent then _live53[#_live53 + 1] = notif end
+end
+for i = #library.notifications, 1, -1 do library.notifications[i] = nil end
+for i = 1, #_live53 do library.notifications[i] = _live53[i] end
+end
+-- round 13: offsets are counted PER GROUP now (hitkill and normal
+-- notifs stack independently)
+local counts = {}
+for _, notif in next, library.notifications do
+local idx = table.find(library.notifications, notif)
+if idx then
 					local group = notif:GetAttribute("notif_group") or "normal"
 					local mode, base_x, base_y, dir = notif_layout(group)
 					counts[group] = (counts[group] or 0) + 1
