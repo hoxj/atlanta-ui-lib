@@ -4278,7 +4278,15 @@ end)
                                                 local _agl = flags["ESP_GRADIENT_ELEMENTS"] or {}
                                                 if type(_agl) == "string" then _agl = {_agl} end
                                                 local _abOn = false
-                                                for _, _av in ipairs(_agl) do if _av == "Ammo Bar" then _abOn = true end end
+                                                -- r54: CASE-INSENSITIVE (the lowercase ui patch
+                                                -- lowercases every dropdown's items BEFORE the
+                                                -- library stores the selection, so the stored
+                                                -- values are "ammo bar" etc - the r53 == "Ammo
+                                                -- Bar" compare NEVER matched and the preview
+                                                -- gradient never enabled)
+                                                for _, _av in ipairs(_agl) do
+                                                        if string.lower(tostring(_av)) == "ammo bar" then _abOn = true end
+                                                end
                                                 _abg.Enabled = _abOn
                                                 if _abOn then
                                                         _abg.Color = ColorSequence.new({
@@ -4446,7 +4454,12 @@ end)
                                 local _gel = flags["ESP_GLOW_ELEMENTS"] or {}
                                 if type(_gel) == "string" then _gel = {_gel} end
                                 local _hasBoxGlow = false
-                                for _, _ev in ipairs(_gel) do if _ev == "Box" then _hasBoxGlow = true end end
+                                -- r54: CASE-INSENSITIVE (same lowercase-stored bug as the
+                                -- ammo gradient compare above - the r53 == "Box" compare
+                                -- never matched the stored "box")
+                                for _, _ev in ipairs(_gel) do
+                                        if string.lower(tostring(_ev)) == "box" then _hasBoxGlow = true end
+                                end
                                 _pg.Visible = flag_bool("esp_glow_on") and flag_bool("esp_box") and _hasBoxGlow
                                 if _pg.Visible then
                                         local hSz = objects["holder"].Size
