@@ -1007,7 +1007,17 @@ local function get_config_name_from_path(file)
                         Enabled = true,
                         Parent = gethui(),
                         Name = "",
-                        DisplayOrder = 999999, 
+                        DisplayOrder = 999999,
+                        -- r53: SIBLING ZIndex ("the colorpicker is just a black window ...
+                        -- theres like a black wall blocking the window") - a raw
+                        -- Instance.new ScreenGui defaults to GLOBAL behavior, where a
+                        -- parent's raised ZIndex (the r53 popup fix) renders the
+                        -- holder's dark background ABOVE its own children: the popup
+                        -- read as a solid black wall (input still worked - render
+                        -- order does not affect input). SIBLING makes the raised
+                        -- holder lift its whole subtree instead, which is what the
+                        -- popup pin actually needs
+                        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
                 })
 
                 local notif_holder = library:create("ScreenGui", {
