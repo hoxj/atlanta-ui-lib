@@ -4435,13 +4435,23 @@ end)
                                 -- then the glow strength changes with the glow strength
                                 -- slider") - the menu's own 9-sliced window-glow asset
                                 -- wraps the preview box, opacity driven by the strength
+                                -- r58: THE BORDER-ONLY ASSET ("the normal box fill still
+                                -- becomes a bit darker when activating glow") - the old
+                                -- 18245826428 glow carries alpha in its CENTER tile, and the
+                                -- 9-slice stretched that center straight over the preview box:
+                                -- with glow on, a 20%-opacity sheet sat on the fill and the
+                                -- interior read darker than the outside. the reference esp's own
+                                -- BoxGlow asset (110204605000367, the same SliceCenter) is
+                                -- border-only - its center is fully transparent - so the preview
+                                -- keeps the exact halo band around the box with NOTHING
+                                -- rendered over the fill
                                 local _pg = objects["preview_glow"]
                                 if not _pg or not _pg.Parent then
                                         _pg = library:create("ImageLabel", {
                                                 Parent = items.viewportframe,
                                                 Name = "PreviewGlow",
                                                 BackgroundTransparency = 1,
-                                                Image = "http://www.roblox.com/asset/?id=18245826428",
+                                                Image = "rbxassetid://110204605000367",
                                                 ScaleType = Enum.ScaleType.Slice,
                                                 SliceCenter = rect(vec2(21, 21), vec2(79, 79)),
                                                 ImageColor3 = flag_color("esp_box_color"),
