@@ -2229,7 +2229,19 @@ end)
                                         LineJoinMode = Enum.LineJoinMode.Miter
                                 })
                                 local targetWrap = setmetatable({ holder = main_holder }, { __index = library })
-                                local killSec, arrestSec = targetWrap:multi_section({names = {"kill", "arrest"}})
+                                -- r59: THE FLING SUBTAB IS A REAL THIRD TAB ("the
+                                -- subtab in playerlist for fling isn't functioning
+                                -- correct, make sure to check how the arrest and
+                                -- kill subtabs are created inside the playerlist
+                                -- window and apply it to fling") - it rides the
+                                -- SAME multi_section call the kill / arrest tabs
+                                -- ride, so the library itself builds the tab button,
+                                -- the gradient flip, the open / close wiring and the
+                                -- content frame EXACTLY like theirs; the section is
+                                -- exposed as library.fling_section for the script's
+                                -- Car Fling button build
+                                local killSec, arrestSec, flingSec = targetWrap:multi_section({names = {"kill", "arrest", "fling to kill and arrest"}})
+                                library.fling_section = flingSec
                                 -- round 13: the playerlist holder has no fixed height (its
                                 -- canvas auto-sizes), so the multi_section outer frame gets
                                 -- an explicit inline height - otherwise its 1,0,1,0 size
@@ -2244,7 +2256,9 @@ end)
                                                 -- round 29: expanded a bit downward (170 -> 205) so the
                                                 -- kill method dropdown row fits ("expand the section
                                                 -- where kill and arrest live a bit downward")
-                                                tFrame.Size = dim2(1, 0, 0, 205)
+                                                -- r59: 205 -> 235 so the third tab's content (the Car
+                                                -- Fling button row) fits too
+                                                tFrame.Size = dim2(1, 0, 0, 235)
                                         end
                                 end
 
