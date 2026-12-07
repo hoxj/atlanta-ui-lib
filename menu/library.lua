@@ -4622,6 +4622,11 @@ end)
                                 text_color = properties.text_color or nil,
                                 rich_text = properties.rich_text or false,
                                 font_enum = properties.font_enum or nil,
+                                -- r60 (arsenic): the notification FONT FACE support -
+                                -- a Font instance beats the enum, the menu font stays
+                                -- the fallback (the notify font dropdown's pick rides
+                                -- this)
+                                font_face = properties.font_face or nil,
                         }
                 
                         -- round 13: the group ("hitkill" = the hitnotify section's
@@ -4709,7 +4714,9 @@ end)
                                         TextSize = 12,
                                         BackgroundColor3 = rgb(255, 255, 255)
                                 }
-                                if cfg.font_enum then
+                                if cfg.font_face then
+                                        textProps.FontFace = cfg.font_face
+                                elseif cfg.font_enum then
                                         textProps.Font = cfg.font_enum
                                 else
                                         textProps.FontFace = library.font
