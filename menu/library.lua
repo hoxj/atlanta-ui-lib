@@ -4207,10 +4207,23 @@ end)
                                         local visibleHeight = math.min(barHeight, fullH)
                                         
                                         if flag_bool("esp_healthbar_resize_outline") then
+                                                -- r65 (arsenic): THE REVERSAL FIX
+                                                -- ("selecting healthbar -> resize
+                                                -- outline it reverses the
+                                                -- healthbars animation") - the
+                                                -- outline hugs the visible fill
+                                                -- (bottom-anchored, growing UP with
+                                                -- the health exactly like the
+                                                -- fill), and the container sits at
+                                                -- the holder's own top so the bar's
+                                                -- visible slice is IDENTICAL to the
+                                                -- full-track mode's - the same
+                                                -- bottom-anchored climb, never a
+                                                -- reversed direction
                                                 objects[ "healthbar_holder" ].Size = UDim2.fromOffset(barW + 2, visibleHeight + 2)
                                                 objects[ "healthbar_holder" ].Position = UDim2.fromOffset(- (barW + 4), fullH - visibleHeight - 1)
                                                 objects[ "healthbar_holder" ].Visible = true
-                                                
+
                                                 objects[ "healthbar_container" ].Size = UDim2.fromOffset(barW, visibleHeight)
                                                 objects[ "healthbar_container" ].Position = UDim2.fromOffset(1, 1)
                                         else
@@ -4585,7 +4598,17 @@ end)
                                 base_y = tonumber(flags["style_notify_y"]) or 72
                         end
                         if pos == "middle" then
-                                return "middle", 900, 800, -1
+                                -- r65 (arsenic): THE MIDDLE DOWN-LOCK ("for the
+                                -- middle notif position, make sure the notifs can
+                                -- down to a certain point where then theyre are
+                                -- locked from going down any further") - the
+                                -- middle honors the x / y sliders now, but the
+                                -- seat is CLAMPED so it can never be dragged
+                                -- below y 800: the stack's lowest notif is
+                                -- locked at that floor
+                                local mx = tonumber(flags["style_notify_x"]) or 900
+                                local my = tonumber(flags["style_notify_y"]) or 800
+                                return "middle", mx, math.clamp(my, 0, 800), -1
                         elseif pos == "right" then
                                 return "right", base_x, base_y, 1
                         end
@@ -4718,6 +4741,12 @@ end)
                                         textProps.FontFace = cfg.font_face
                                 elseif cfg.font_enum then
                                         textProps.Font = cfg.font_enum
+                                elseif _G.SKNotifFont then
+                                        -- r65 (arsenic): the shared notify-font
+                                        -- global (the arsenic-side restyle path - a
+                                        -- served library revision without the
+                                        -- font_face branch still renders the pick)
+                                        textProps.FontFace = _G.SKNotifFont
                                 else
                                         textProps.FontFace = library.font
                                 end
