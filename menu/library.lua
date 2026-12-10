@@ -108,7 +108,11 @@
                         ["outline"] = hex("#000000"), -- 
                         ["inline"] = hex("#202020"), --
                         ["accent"] = hex("#ffffff"), -- round 35: was #b4b4ff
-                        ["high_contrast"] = hex("#121212"),
+                        -- r71: the menu's own contrast split ("change the menus
+                        -- low contrast color to #121212 and high contrast to
+                        -- #242424") - the two presets rode the same #121212;
+                        -- low stays #121212, high lifts to #242424
+                        ["high_contrast"] = hex("#242424"),
                         ["low_contrast"] = hex("#121212"),
                         ["text"] = hex("#B4B4B4"),
                         ["text_outline"] = rgb(0, 0, 0),
