@@ -4185,6 +4185,11 @@ end)
                                 if fullH >= 52 then fullH = fullH - 2 end
                                 if fullH < 50 then fullH = 150 end
                                 
+                                -- r69: THE 2PX SIDE GAP ("for esp prebiew the
+                                -- healthbar is to close to the box") - the bar's
+                                -- outline moves 2px further from the box outline
+                                -- (the -(barW+4) seat was only 1px of air; the
+                                -- live esp's own bar rides ~3px clear)
                                 if flag_bool("esp_healthbar") and objects[ "healthbar_holder" ].Parent == objects[ "holder" ] then
                                         local target = 0.5 + 0.5 * math.sin(tick() * 2)
                                         cfg._health_prev = (cfg._health_prev or target) + (target - (cfg._health_prev or target)) * math.min(smooth * 30, 1)
@@ -4221,14 +4226,14 @@ end)
                                                 -- bottom-anchored climb, never a
                                                 -- reversed direction
                                                 objects[ "healthbar_holder" ].Size = UDim2.fromOffset(barW + 2, visibleHeight + 2)
-                                                objects[ "healthbar_holder" ].Position = UDim2.fromOffset(- (barW + 4), fullH - visibleHeight - 1)
+                                                objects[ "healthbar_holder" ].Position = UDim2.fromOffset(- (barW + 6), fullH - visibleHeight - 1)
                                                 objects[ "healthbar_holder" ].Visible = true
 
                                                 objects[ "healthbar_container" ].Size = UDim2.fromOffset(barW, visibleHeight)
                                                 objects[ "healthbar_container" ].Position = UDim2.fromOffset(1, 1)
                                         else
                                                 objects[ "healthbar_holder" ].Size = UDim2.fromOffset(barW + 2, fullH + 2)
-                                                objects[ "healthbar_holder" ].Position = UDim2.fromOffset(- (barW + 4), -1)
+                                                objects[ "healthbar_holder" ].Position = UDim2.fromOffset(- (barW + 6), -1)
                                                 objects[ "healthbar_holder" ].Visible = true
                                                 
                                                 objects[ "healthbar_container" ].Size = UDim2.fromOffset(barW, visibleHeight)
@@ -4245,7 +4250,8 @@ end)
                                                 else
                                                         objects["health_text"].Visible = true
                                                         objects["health_text"].Text = tostring(hpVal)
-                                                        local hbCenterX = - (barW / 2) - 3
+                                                        -- r69: the bar sits 2px further out now, the text follows it
+                                                                                local hbCenterX = - (barW / 2) - 5
                                                         local hbFillTopY = fullH - visibleHeight - 2
                                                         objects["health_text"].AnchorPoint = Vector2.new(0.5, 0.5)
                                                         objects["health_text"].AutomaticSize = Enum.AutomaticSize.XY
