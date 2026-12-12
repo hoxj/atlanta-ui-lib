@@ -5059,6 +5059,7 @@ end)
 
                 function library:multi_section(options)
                         local cfg = {
+                                name = options.name or "", 
                                 names = options.names or {"First", "Second", "Third"}, 
                                 sections = {},
                         }
@@ -5118,17 +5119,54 @@ end)
                                 Color = rgbseq{rgbkey(0, rgb(41, 41, 55)), rgbkey(1, rgb(35, 35, 47))}
                         }) library:apply_theme(UIGradient, "contrast", "Color") 
                         
+                        -- r76: THE SECTION NAME ALWAYS SHOWS ("make it so the
+                        -- section names always show and that theyre ontop of
+                        -- the subtab buttons, for example in visuals tab for
+                        -- gun animations, gun visuals and gun tracers, ontop
+                        -- of those buttons add a label called 'gun' like a
+                        -- label in the self section with no subsectiuon
+                        -- buttons, but instead the subsection buttons are
+                        -- below the label gun") - the multi_section carries
+                        -- its own NAME LABEL above the subtab buttons now, the
+                        -- exact construction a plain section's name label
+                        -- rides (the same seat, the same stroke): the subtab
+                        -- row and the content shift down under it. a call
+                        -- without a name (the playerlist's own subtab group)
+                        -- keeps the original un-shifted layout
+                        local _named76 = (cfg.name ~= "")
+                        local title = library:create("TextLabel", {
+                                Parent = __background,
+                                Name = "",
+                                FontFace = library.font,
+                                TextColor3 = themes.preset.text,
+                                BorderColor3 = rgb(0, 0, 0),
+                                Text = cfg.name,
+                                BackgroundTransparency = 1,
+                                Position = dim2(0, 6, 0, 4),
+                                BorderSizePixel = 0,
+                                AutomaticSize = Enum.AutomaticSize.XY,
+                                TextSize = 12,
+                                Visible = _named76,
+                                BackgroundColor3 = rgb(255, 255, 255)
+                        })
+                        
+                        library:create("UIStroke", {
+                                Parent = title,
+                                Name = "",
+                                LineJoinMode = Enum.LineJoinMode.Miter
+                        })
+                        
                         local tab_holder = library:create("Frame", {
                                 Parent = __background,
                                 Name = "",
                                 ClipsDescendants = true,
                                 BackgroundTransparency = 1,
-                                Position = dim2(0, -1, 0, 0),
+                                Position = dim2(0, -1, 0, _named76 and 20 or 0),
                                 BorderColor3 = rgb(0, 0, 0),
                                 Size = dim2(1, 2, 0, 21),
                                 BorderSizePixel = 0,
                                 BackgroundColor3 = rgb(255, 255, 255)
-                        }) 
+                        })
                         
                         library:create("UIListLayout", {
                                 Parent = tab_holder,
@@ -5210,10 +5248,10 @@ end)
                                                 BottomImage = "rbxassetid://103468666327206",
                                                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
                                                 ScrollBarThickness = 2,
-                                                Size = dim2(1, 0, 1, -20),
+                                                Size = dim2(1, 0, 1, _named76 and -40 or -20),
                                                 Visible = false, 
                                                 BackgroundTransparency = 1,
-                                                Position = dim2(0, 0, 0, 24),
+                                                Position = dim2(0, 0, 0, _named76 and 44 or 24),
                                                 BackgroundColor3 = rgb(255, 255, 255),
                                                 BorderColor3 = rgb(0, 0, 0),
                                                 BorderSizePixel = 0,
@@ -5406,6 +5444,124 @@ end)
                                 Parent = ScrollingFrame,
                                 PaddingBottom = dim(0, 10)
                         })
+
+                        return setmetatable(cfg, library)
+                end
+
+                -- r76: THE STANDALONE DOCK BUTTON ("rewrite the marketplace and
+                -- spotify buttons completely so theyre the exact same as all
+                -- the other buttons in the dynamic island window") - the
+                -- island's own window buttons (main / style / configurations /
+                -- apply) are built inline inside library:window; this exposes
+                -- the EXACT same construction as a reusable builder so
+                -- script-side island buttons (spotify / marketplace) render
+                -- byte-identical to the native ones: the same TextButton >
+                -- outline band > inline body + contrast gradient > 4px padding
+                -- > icon stack, the same accent/inline icon paint, the same
+                -- tooltip, and an optional is_active() callback driving the
+                -- same accent flip the window buttons ride when their window
+                -- opens
+                function library:dock_button(options)
+                        local cfg = {
+                                name = options.name or "button",
+                                image = options.image or "",
+                                callback = options.callback or function() end,
+                                is_active = options.is_active, -- optional function() -> boolean
+                        }
+                        local items = {}
+
+                        items.button = library:create("TextButton", {
+                                Parent = library.dock_holder,
+                                Name = "",
+                                TextColor3 = rgb(0, 0, 0),
+                                BorderColor3 = rgb(0, 0, 0),
+                                Text = "",
+                                Size = dim2(0, 25, 0, 25),
+                                BorderSizePixel = 0,
+                                TextSize = 14,
+                                BackgroundColor3 = themes.preset.inline
+                        })
+
+                        local button_inline = library:create("Frame", {
+                                Parent = items.button,
+                                Name = "",
+                                Position = dim2(0, 1, 0, 1),
+                                BorderColor3 = rgb(0, 0, 0),
+                                Size = dim2(1, -2, 1, -2),
+                                BorderSizePixel = 0,
+                                BackgroundColor3 = themes.preset.outline
+                        }) library:apply_theme(button_inline, "outline", "BackgroundColor3")
+
+                        local button_inline = library:create("Frame", {
+                                Parent = button_inline,
+                                Name = "",
+                                Position = dim2(0, 1, 0, 1),
+                                BorderColor3 = rgb(0, 0, 0),
+                                Size = dim2(1, -2, 1, -2),
+                                BorderSizePixel = 0,
+                                BackgroundColor3 = rgb(255, 255, 255)
+                        }) library:apply_theme(button_inline, "inline", "BackgroundColor3")
+
+                        local UIGradient = library:create("UIGradient", {
+                                Parent = button_inline,
+                                Name = "",
+                                Rotation = 90,
+                                Color = rgbseq{rgbkey(0, rgb(35, 35, 47)), rgbkey(1, rgb(41, 41, 55))}
+                        }) library:apply_theme(UIGradient, "contrast", "Color")
+
+                        items.Icon = library:create("ImageLabel", {
+                                Parent = button_inline,
+                                Name = "",
+                                ImageColor3 = themes.preset.accent,
+                                Image = cfg.image,
+                                BackgroundTransparency = 1,
+                                BorderColor3 = rgb(0, 0, 0),
+                                Size = dim2(1, 0, 1, 0),
+                                BorderSizePixel = 0,
+                                BackgroundColor3 = rgb(255, 255, 255)
+                        }) library:apply_theme(items.Icon, "accent", "ImageColor3") library:apply_theme(items.Icon, "inline", "ImageColor3")
+
+                        library:create("UIPadding", {
+                                Parent = button_inline,
+                                Name = "",
+                                PaddingTop = dim(0, 4),
+                                PaddingBottom = dim(0, 4),
+                                PaddingRight = dim(0, 4),
+                                PaddingLeft = dim(0, 4)
+                        })
+
+                        library:tool_tip({name = cfg.name, path = items.button})
+
+                        items.button.MouseButton1Click:Connect(function()
+                                cfg.callback(items.button)
+                        end)
+
+                        -- the accent flip the native window buttons ride on
+                        -- their open state (their sgui Enabled listener): while
+                        -- is_active() holds true the icon paints ACCENT, when it
+                        -- drops it returns to inline - the exact open/closed
+                        -- read the main / style / configurations buttons carry
+                        if type(cfg.is_active) == "function" then
+                                task.spawn(function()
+                                        while items.button.Parent do
+                                                local want = (cfg.is_active() == true)
+                                                        and themes.preset.accent
+                                                        or themes.preset.inline
+                                                if items.Icon.ImageColor3 ~= want then
+                                                        items.Icon.ImageColor3 = want
+                                                end
+                                                task.wait(0.2)
+                                        end
+                                end)
+                        end
+
+                        cfg.set_image = function(id)
+                                if items.Icon and items.Icon.Image ~= id then
+                                        items.Icon.Image = id
+                                end
+                        end
+                        cfg.button = items.button
+                        cfg.icon = items.Icon
 
                         return setmetatable(cfg, library)
                 end
