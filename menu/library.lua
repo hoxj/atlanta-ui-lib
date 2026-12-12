@@ -117,6 +117,15 @@
                         ["text"] = hex("#B4B4B4"),
                         ["text_outline"] = rgb(0, 0, 0),
                         ["glow"] = hex("#ffffff"), -- round 35: was #b4b4ff
+                        -- r77: THE CONTRAST SEQUENCE ("u didint update the
+                        -- windows colors that i specified") - preset.contrast
+                        -- never existed, so every reader of it (the island
+                        -- buttons + the marketplace cards) fell back to the
+                        -- stale purple pair rgb(41,41,55) / rgb(35,35,47);
+                        -- the key now carries the specified high (#242424) ->
+                        -- low (#121212) sequence and the style window's Low /
+                        -- High pickers keep it live through update_theme
+                        ["contrast"] = ColorSequence.new(hex("#242424"), hex("#121212")),
                 },
 
                 utility = {
@@ -390,7 +399,15 @@
                                                 _skClose.open = false 
                                         end
 
-                                        if frame.Parent:IsA("ScreenGui") and frame.Parent.DisplayOrder ~= 999999 then 
+                                        -- r77: THE POPUP-HOST GUARD ("the issue where colortpicker and
+                                        -- mutli select droppwnds and normal dropdowns at some random point
+                                        -- decide to start drawing/rendering behind the main window fix
+                                        -- that") - the bump used to skip only the 999999 host, but the
+                                        -- round-18 lift put the shared popup host at 2000000 and the
+                                        -- dock / indicators ride it: one drag dragged every dropdown /
+                                        -- colorpicker popup below the windows. any ScreenGui at / above
+                                        -- the popup layer is never bumped now
+                                        if frame.Parent:IsA("ScreenGui") and frame.Parent.DisplayOrder ~= 999999 and (frame.Parent.DisplayOrder or 0) < 2000000 then 
                                                 library.display_orders += 1
                                                 frame.Parent.DisplayOrder = library.display_orders
                                         end  
@@ -671,7 +688,7 @@ local function get_config_name_from_path(file)
                                 local UIGradient = library:create("UIGradient", {
                                         Parent = watermark_background,
                                         Name = "",
-                                        Color = rgbseq{rgbkey(0, rgb(41, 41, 55)), rgbkey(1, rgb(35, 35, 47))}
+                                        Color = rgbseq{rgbkey(0, themes.preset.high_contrast), rgbkey(1, themes.preset.low_contrast)}
                                 }); library:apply_theme(UIGradient, "contrast", "Color")
                                 
                                 local text = library:create("TextLabel", {
@@ -818,8 +835,8 @@ local function get_config_name_from_path(file)
                                                 Name = "",
                                                 Rotation = 90,
                                                 Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                         })
                 
@@ -893,8 +910,8 @@ local function get_config_name_from_path(file)
                                                 Name = "",
                                                 Rotation = 90,
                                                 Color = rgbseq{
-                                                        rgbkey(0, rgb(41, 41, 55)),
-                                                        rgbkey(1, rgb(35, 35, 47))
+                                                        rgbkey(0, themes.preset.high_contrast),
+                                                        rgbkey(1, themes.preset.low_contrast)
                                                 }
                                         })
                                         
@@ -966,8 +983,8 @@ local function get_config_name_from_path(file)
                                                 Name = "",
                                                 Rotation = 90,
                                                 Color = rgbseq{
-                                                        rgbkey(0, rgb(35, 35, 47)),
-                                                        rgbkey(1, rgb(41, 41, 55))
+                                                        rgbkey(0, themes.preset.low_contrast),
+                                                        rgbkey(1, themes.preset.high_contrast)
                                                 }
                                         }) library:apply_theme(UIGradient, "contrast", "Color") 
                                         
@@ -1462,8 +1479,8 @@ local function get_config_name_from_path(file)
                                         Name = "",
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                         -- 
@@ -1732,8 +1749,8 @@ local function get_config_name_from_path(file)
                                         Parent = background,
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 })
                                 
@@ -1824,8 +1841,8 @@ end)
                                 :colorpicker({name = "Low", color = themes.preset.low_contrast, flag = "low_contrast", callback = function(color)
                                         if (flags["high_contrast"] and flags["low_contrast"]) then 
                                                 library:update_theme("contrast", rgbseq{
-                                                        rgbkey(0, flags["low_contrast"].Color),
-                                                        rgbkey(1, flags["high_contrast"].Color)
+                                                        rgbkey(0, flags["high_contrast"].Color),
+                                                        rgbkey(1, flags["low_contrast"].Color)
                                                 })
                                         end 
 
@@ -1833,8 +1850,8 @@ end)
                                 end})
                                 :colorpicker({name = "High", color = themes.preset.high_contrast, flag = "high_contrast", callback = function(color)
                                         library:update_theme("contrast", rgbseq{
-                                                rgbkey(0, flags["low_contrast"].Color),
-                                                rgbkey(1, flags["high_contrast"].Color)
+                                                rgbkey(0, flags["high_contrast"].Color),
+                                                rgbkey(1, flags["low_contrast"].Color)
                                         })
 
                                         library:update_theme("high_contrast", flags["high_contrast"].Color)
@@ -3468,8 +3485,8 @@ end)
                                 Name = "",
                                 Rotation = 90,
                                 Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                         }) library:apply_theme(UIGradient, "contrast", "Color") 
                         
@@ -4950,7 +4967,7 @@ end)
                                 local UIGradient = library:create("UIGradient", {
                                         Parent = background,
                                         Rotation = 90,
-                                        Color = rgbseq{rgbkey(0, rgb(41, 41, 55)), rgbkey(1, rgb(35, 35, 47))}
+                                        Color = rgbseq{rgbkey(0, themes.preset.high_contrast), rgbkey(1, themes.preset.low_contrast)}
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
 
                                 local text = library:create("TextLabel", {
@@ -5116,7 +5133,7 @@ end)
                                 Parent = __background,
                                 Name = "",
                                 Rotation = 90,
-                                Color = rgbseq{rgbkey(0, rgb(41, 41, 55)), rgbkey(1, rgb(35, 35, 47))}
+                                Color = rgbseq{rgbkey(0, themes.preset.high_contrast), rgbkey(1, themes.preset.low_contrast)}
                         }) library:apply_theme(UIGradient, "contrast", "Color") 
                         
                         -- r76: THE SECTION NAME ALWAYS SHOWS ("make it so the
@@ -5213,7 +5230,7 @@ end)
                                                 Parent = background,
                                                 Name = "",
                                                 Rotation = 90,
-                                                Color = rgbseq{rgbkey(0, rgb(41, 41, 55)), rgbkey(1, rgb(35, 35, 47))}
+                                                Color = rgbseq{rgbkey(0, themes.preset.high_contrast), rgbkey(1, themes.preset.low_contrast)}
                                         }) library:apply_theme(UIGradient, "contrast", "Color")
                                         
                                         local text = library:create("TextLabel", {
@@ -5390,8 +5407,8 @@ end)
                                 Parent = background,
                                 Rotation = 90,
                                 Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                         }) library:apply_theme(UIGradient, "contrast", "Color") 
 
@@ -5506,7 +5523,7 @@ end)
                                 Parent = button_inline,
                                 Name = "",
                                 Rotation = 90,
-                                Color = rgbseq{rgbkey(0, rgb(35, 35, 47)), rgbkey(1, rgb(41, 41, 55))}
+                                Color = rgbseq{rgbkey(0, themes.preset.low_contrast), rgbkey(1, themes.preset.high_contrast)}
                         }) library:apply_theme(UIGradient, "contrast", "Color")
 
                         items.Icon = library:create("ImageLabel", {
@@ -5733,8 +5750,8 @@ end)
                                         Parent = contrast,
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }); library:apply_theme(UIGradient, "contrast", "Color")
                                 
@@ -5979,8 +5996,8 @@ end)
                                         Rotation = 90,
                                         Name = "_",
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                         --  
@@ -6127,8 +6144,8 @@ end)
                                         Rotation = 90,
                                         Name = "_",
                                         Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                                 
@@ -6227,8 +6244,8 @@ end)
                                         Rotation = 90,
                                         Name = "_",
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                                 
@@ -6282,8 +6299,8 @@ end)
                                         Parent = hex_backing,
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(hex_grad, "contrast", "Color")
                                 local hex_input = library:create("TextBox", {
@@ -6815,8 +6832,8 @@ end)
                                 Name = "",
                                 Rotation = 90,
                                 Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                         }); library:apply_theme(UIGradient, "contrast", "Color") 
                         
@@ -6979,8 +6996,8 @@ end)
                                         Name = "",
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }); library:apply_theme(UIGradient, "contrast", "Color")
                                 
@@ -7395,8 +7412,8 @@ end)
                                         Parent = contrast,
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                                 
@@ -7521,8 +7538,8 @@ end)
                                         Parent = contrast,
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                         
@@ -7924,8 +7941,8 @@ end)
                                         Name = "",
                                         Rotation = 90,
                                         Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                                 }) library:apply_theme(UIGradient, "contrast", "Color") 
                                 
@@ -8178,8 +8195,8 @@ end)
                                         Name = "",
                                         Rotation = 90,
                                         Color = rgbseq{
-                                                rgbkey(0, rgb(41, 41, 55)),
-                                                rgbkey(1, rgb(35, 35, 47))
+                                                rgbkey(0, themes.preset.high_contrast),
+                                                rgbkey(1, themes.preset.low_contrast)
                                         }
                                 })
                                 
@@ -8355,8 +8372,8 @@ end)
                                 Name = "",
                                 Rotation = 90,
                                 Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                         })
                         
@@ -8707,8 +8724,8 @@ end)
                                         Name = "",
                                         Rotation = 90,
                                         Color = rgbseq{
-                                        rgbkey(0, rgb(41, 41, 55)),
-                                        rgbkey(1, rgb(35, 35, 47))
+                                        rgbkey(0, themes.preset.high_contrast),
+                                        rgbkey(1, themes.preset.low_contrast)
                                 }
                                 }); library:apply_theme(UIGradient, "contrast", "Color") 
                                 
